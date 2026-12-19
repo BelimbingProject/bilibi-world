@@ -11,8 +11,8 @@ node --experimental-strip-types tools/render/render.mjs dist/draft --draft
 node --experimental-strip-types tools/render/render.mjs public
 ```
 
-The two-sample draft checks composition. The last command replaces the eight
-WebPs in `public/`. Add `--interior`, `--exterior` or `--desk` to limit either command.
+The two-sample draft checks composition. The last command replaces the eleven
+WebPs in `public/`. Add `--interior`, `--exterior`, `--desk` or `--office` to limit either command.
 Intermediate files stay in a temporary directory. Fonts and Cycles versions
 can change individual pixels.
 
@@ -34,3 +34,18 @@ camera, update the crop, feather mask and placement together.
 The desktop view renders `src/workstation.ts` separately with a 60° horizontal
 field of view at 1920 × 1200. Its monitor is centred at the origin and faces
 the camera so the app can place live HTML directly over the display.
+
+## Sales office
+
+To rebuild only the two desks and the meeting room, run
+
+```sh
+node --experimental-strip-types tools/render/render.mjs public --office
+```
+
+The office cameras in `src/office-views.ts` supply the Three.js scene and
+the three 1920 × 1080 stills (`sales.webp`, `manager.webp`, `meeting.webp`).
+Use `--draft` for 960 × 540 previews. Blender renders the staff at time zero.
+The glass on each display is intentionally dark. The browser projects the
+interactive Bilibi screen onto it using the same camera and panel coordinates.
+Keep the full 16:9 frame when exporting so text and controls stay aligned.

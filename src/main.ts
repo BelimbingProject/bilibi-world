@@ -1,6 +1,7 @@
 import './style.css'
 import {
   Compass,
+  Building2,
   Monitor,
   Activity,
   Volume2,
@@ -17,11 +18,17 @@ import {
   Mouse,
   Hand,
 } from 'lucide'
-import { duration, chapters, locations, snapshot } from './story.ts'
+import { chapters, locations, snapshot, duration as orderDuration } from './story.ts'
 import { glyphs, icon, places } from './screens.ts'
 import { computer } from './computer.ts'
 import { mount } from './scene.ts'
 
+import { createOffice } from './office.ts'
+import { officeAt } from './sales.ts'
+import type { Room } from './sales.ts'
+
+const duration = orderDuration + 20
+const tourChapters = [...chapters, { at: orderDuration, tab: 'Office' }]
 const get = (id: string) => document.getElementById(id)!
 const button = (id: string, shape: typeof Play, label: string) => {
   const el = get(id)
@@ -48,19 +55,41 @@ const desk = computer(reduced)
 const open = get('open-bilibi')
 open.innerHTML = icon(Monitor, 19) + 'Open Bilibi'
 open.onclick = () => desk.open(story)
+// The homepage embed has no header. Keep the office one tap away.
+const entry = get('enter-office')
+if (embed) open.parentElement!.prepend(entry)
 const dashboard = get('show-dashboard')
 dashboard.innerHTML = icon(Activity, 19) + 'Line dashboard'
 dashboard.onclick = () => desk.open(story, true)
 const pins = locations.map((l, i) => {
   const el = document.createElement('button')
   el.innerHTML = icon(places[i], 17) + l.name
-  el.onclick = () => select(i)
+  el.onclick = () => (i === 4 ? office.visit('meeting') : select(i))
   get('pins').append(el)
   return el
 })
 const view = mount(get('viewport'), pins, reduced)
 if (view.flat)
   get('viewport').setAttribute('aria-label', 'Grove Beverages. Drag to pan, plus or minus to zoom.')
+let manual: Room | null = null
+const enter = (name: Room) => {
+  manual = name
+  document.body.classList.add('visiting')
+}
+function leave() {
+  manual = null
+  document.body.classList.remove('visiting')
+  if (officeAt(story) && !exploring) story = 0
+  view.refresh()
+}
+const office = createOffice(view.renderer, view.environment, reduced, enter, leave, () => {
+  desk.open(chapters[1].at)
+  get('close-computer').innerHTML = icon(X, 18) + 'Back to review'
+})
+desk.dialog.addEventListener('close', () => {
+  get('close-computer').innerHTML = icon(X, 18) + 'Back to world'
+})
+if (params.get('chapter')?.toLowerCase() === 'office') office.visit('meeting')
 const zoom = get('zoom')
 zoom.innerHTML = '<button id="in"></button><button id="out"></button><button id="reset"></button>'
 button('in', Plus, 'Zoom in').onclick = () => view.magnify(1.22)
@@ -150,11 +179,15 @@ function explore(on: boolean) {
   select(-1)
 }
 get('explore').onclick = () => explore(!exploring)
-const tabs = chapters.map((c, i) => {
+const tabs = tourChapters.map((c, i) => {
   const tab = document.createElement('button')
-  tab.innerHTML = icon(glyphs[i], 18) + '<span>' + c.tab + '</span>'
+  tab.innerHTML = icon(glyphs[i] ?? Building2, 18) + '<span>' + c.tab + '</span>'
   tab.setAttribute('aria-label', c.tab)
   tab.onclick = () => {
+    if (i === chapters.length) {
+      office.visit('meeting')
+      return
+    }
     story = c.at
     view.reset()
   }
@@ -184,7 +217,11 @@ button('replay', RotateCcw, 'Restart story').onclick = () => {
 }
 get('play').onclick = () => play(!playing)
 window.addEventListener('keydown', (e) => {
-  if (desk.dialog.open) return
+  if (desk.dialog.open || office.dialog.open) return
+  if (manual) {
+    if (e.key === 'Escape') leave()
+    return
+  }
   if (e.code === 'Space' && !exploring && !(e.target as Element).closest('input,button')) {
     e.preventDefault()
     play(!playing)
@@ -214,17 +251,27 @@ function loop(now: number) {
     desk.tick(dt)
     return
   }
+  if (office.dialog.open) return
+  if (manual) {
+    if (!reduced) time += dt
+    office.render(manual, time, true)
+    return
+  }
   if (playing || (exploring && !reduced)) time += dt
   if (playing && !scrubbing) story = (story + dt) % duration
   if (exploring && selected !== -1 && !reduced) {
     if (selected === 1) story = Math.min(24.999, story + dt)
     if (selected === 2) story = Math.min(29.99, story + dt)
   }
+  const currentRoom = exploring ? null : officeAt(story)
+  if (!exploring && story >= 39) office.preload()
+  office.render(currentRoom, time, false)
   const { chapter, made, cartons } = snapshot(story)
-  if (chapter !== lastChapter) {
-    lastChapter = chapter
-    tabs.forEach((tab, i) => tab.setAttribute('aria-current', String(i === chapter)))
-    chime(chapter)
+  const active = currentRoom ? chapters.length : chapter
+  if (active !== lastChapter) {
+    lastChapter = active
+    tabs.forEach((tab, i) => tab.setAttribute('aria-current', String(i === active)))
+    chime(active)
   }
   const delivered = story >= 35 && story < 40
   const c = chapters[chapter]
@@ -244,10 +291,11 @@ function loop(now: number) {
         : c.date
   }
   dashboard.hidden = chapter !== 3 || (exploring && selected !== 1)
+  if (embed) entry.hidden = !dashboard.hidden
   if (!scrubbing) scrub.value = String(story)
   scrub.style.setProperty('--pct', (story / duration) * 100 + '%')
-  const stamp = '0:' + String(Math.floor(story)).padStart(2, '0')
+  const stamp = Math.floor(story / 60) + ':' + String(Math.floor(story) % 60).padStart(2, '0')
   if (get('clock').textContent !== stamp) get('clock').textContent = stamp
-  view.render(time, story, dt, !exploring, selected)
+  if (!currentRoom) view.render(time, story, dt, !exploring, selected)
 }
 requestAnimationFrame(loop)

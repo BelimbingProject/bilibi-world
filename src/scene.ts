@@ -110,7 +110,7 @@ export function mount(el: HTMLElement, pins: HTMLElement[], reduced: boolean) {
     interiorCamera.aspect = width / height
     camera.aspect = width / height
     camera.fov = 2 * T.MathUtils.radToDeg(Math.atan(height / scale / (2 * radius)))
-    renderer?.setSize(width, height, false)
+    if (canvas.parentElement === el) renderer?.setSize(width, height, false)
     dirty = true
   }
   new ResizeObserver(resize).observe(el)
@@ -160,10 +160,36 @@ export function mount(el: HTMLElement, pins: HTMLElement[], reduced: boolean) {
   }
   const openBoard = () => document.getElementById('show-dashboard')!.click()
   const raycaster = new T.Raycaster()
+  const officeBounds = new T.Box3(new T.Vector3(3.13, 0, 3.11), new T.Vector3(7.98, 2.34, 6.34))
+  let flatX = 0,
+    flatY = 0
+  function officeHit(event: MouseEvent) {
+    const rect = el.getBoundingClientRect()
+    const x = event.clientX - rect.left,
+      y = event.clientY - rect.top
+    if (isFlat()) {
+      const px = (x - width / 2 - flatX) / (scale * zoom)
+      const py = (y - height / 2 - flatY) / (scale * zoom)
+      // The Blender camera is orthographic. Trace the same ray from the
+      // foreground towards the office volume as the perspective view does.
+      const origin = new T.Vector3(px, -py, 32)
+        .applyEuler(new T.Euler(-homePitch, homeAngle, 0, 'YXZ'))
+        .add(center)
+      const direction = new T.Vector3(0, 0, -1).applyEuler(new T.Euler(-homePitch, homeAngle, 0, 'YXZ'))
+      return new T.Ray(origin, direction).intersectsBox(officeBounds)
+    }
+    raycaster.setFromCamera(new T.Vector2((2 * x) / width - 1, 1 - (2 * y) / height), camera)
+    return raycaster.ray.intersectsBox(officeBounds)
+  }
   let downX = 0,
     downY = 0
   el.addEventListener('click', (e) => {
-    if (!inside || Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return
+    if ((e.target as Element).closest('button') || Math.hypot(e.clientX - downX, e.clientY - downY) > 6)
+      return
+    if (!inside) {
+      if (officeHit(e)) document.getElementById('enter-office')!.click()
+      return
+    }
     if (isFlat()) {
       const rect = monitor.canvas.getBoundingClientRect()
       if (
@@ -330,6 +356,8 @@ export function mount(el: HTMLElement, pins: HTMLElement[], reduced: boolean) {
         -my,
         my,
       )
+      flatX = dx
+      flatY = dy
       const dolly = lens.zoom * (1 + 0.065 * track)
       const panX = Math.max(0, (21 * scale * dolly - width) / 2)
       const panY = Math.max(0, (15 * scale * dolly - height) / 2)
@@ -420,5 +448,17 @@ export function mount(el: HTMLElement, pins: HTMLElement[], reduced: boolean) {
     lastStory = story
     dirty = false
   }
-  return { reset, focus, magnify, render, flat: isFlat() }
+  return {
+    reset,
+    focus,
+    magnify,
+    render,
+    flat: isFlat(),
+    renderer,
+    environment: scene.environment,
+    refresh() {
+      dirty = true
+      shadowAt = -1
+    },
+  }
 }

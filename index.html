@@ -7,7 +7,7 @@
     <title>Bilibi World · Grove Beverages</title>
     <meta
       name="description"
-      content="Follow an order for 500 bottles through a working orchard, factory and juice bar in an interactive Bilibi demo."
+      content="Follow 500 bottles from order to delivery, then join the sales meeting and choose the next customer to call in this interactive Bilibi demo."
     />
     <link rel="icon" href="./grove.svg" />
   </head>
@@ -15,6 +15,7 @@
     <header>
       <div class="brand">bilibi <span>World</span></div>
       <nav aria-label="View controls">
+        <button id="enter-office" aria-label="Enter office"></button>
         <button id="explore" aria-pressed="false"></button>
         <button id="audio"></button>
         <button id="full"></button>
@@ -35,6 +36,27 @@
           />
           <div id="pins" hidden></div>
         </div>
+        <section id="office-stage" aria-label="Grove sales office" hidden>
+          <div id="room-frame">
+            <img alt="" id="room-photo" />
+            <div id="room-gate">
+              <button id="room-glass"></button>
+            </div>
+          </div>
+          <div id="office-switch">
+            <div id="office-tabs" role="group" aria-label="Visit the sales office"></div>
+            <button id="office-exit" hidden aria-label="Leave office"></button>
+          </div>
+          <div class="office-caption">
+            <div>
+              <div id="office-when"></div>
+              <h1 id="office-heading"></h1>
+              <p id="office-detail"></p>
+              <div id="office-figures"></div>
+            </div>
+            <button id="inspect"></button>
+          </div>
+        </section>
         <div id="view-caption" hidden></div>
         <button type="button" id="section-toggle" hidden></button>
         <div id="zoom"></div>
@@ -59,16 +81,29 @@
             type="range"
             aria-label="Story position in seconds"
             min="0"
-            max="45"
+            max="65"
             step=".05"
             value="0"
           />
         </div>
-        <div class="time"><span id="clock">0:00</span> / 0:45</div>
+        <div class="time"><span id="clock">0:00</span> / 1:05</div>
         <button id="replay" title="Restart story" aria-label="Restart story"></button>
       </div>
       <div id="legend"></div>
+      <div id="office-footer">
+        <span>Grove Beverages · Illustrative sales workflow</span>
+        <a href="https://try.bilibi.app/" target="_blank" rel="noopener noreferrer">Try Bilibi</a>
+      </div>
     </footer>
+    <dialog id="review" aria-labelledby="review-title">
+      <div class="review-panel">
+        <div class="review-bar">
+          <strong>bilibi</strong><img src="./grove.svg" alt="" />Grove Beverages<span>Demo</span>
+          <button id="review-close" aria-label="Back to office" autofocus></button>
+        </div>
+        <div id="review-detail"></div>
+      </div>
+    </dialog>
     <dialog id="computer" aria-label="Bilibi at Grove Beverages">
       <div class="desk">
         <div class="glass">

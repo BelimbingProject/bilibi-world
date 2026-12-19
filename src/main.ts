@@ -1,6 +1,8 @@
 import './style.css'
 import {
   Compass,
+  Monitor,
+  Activity,
   Volume2,
   VolumeX,
   Maximize,
@@ -16,7 +18,8 @@ import {
   Hand,
 } from 'lucide'
 import { duration, chapters, locations, snapshot } from './story.ts'
-import { glyphs, icon, places, makeScreen } from './screens.ts'
+import { glyphs, icon, places } from './screens.ts'
+import { computer } from './computer.ts'
 import { mount } from './scene.ts'
 
 const get = (id: string) => document.getElementById(id)!
@@ -28,7 +31,9 @@ const button = (id: string, shape: typeof Play, label: string) => {
   return el
 }
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-const embed = new URLSearchParams(location.search).has('embed')
+const params = new URLSearchParams(location.search)
+const embed = params.has('embed')
+const start = chapters.find((c) => c.tab.toLowerCase() === params.get('chapter')?.toLowerCase())?.at ?? 0
 document.body.classList.toggle('embed', embed)
 let playing = !reduced,
   exploring = false,
@@ -39,7 +44,13 @@ let time = 0,
   sound = false
 let audio: AudioContext | undefined
 const scrub = get('scrub') as HTMLInputElement
-const screen = makeScreen(get('screen'))
+const desk = computer(reduced)
+const open = get('open-bilibi')
+open.innerHTML = icon(Monitor, 19) + 'Open Bilibi'
+open.onclick = () => desk.open(story)
+const dashboard = get('show-dashboard')
+dashboard.innerHTML = icon(Activity, 19) + 'Line dashboard'
+dashboard.onclick = () => desk.open(story, true)
 const pins = locations.map((l, i) => {
   const el = document.createElement('button')
   el.innerHTML = icon(places[i], 17) + l.name
@@ -49,10 +60,7 @@ const pins = locations.map((l, i) => {
 })
 const view = mount(get('viewport'), pins, reduced)
 if (view.flat)
-  get('viewport').setAttribute(
-    'aria-label',
-    'Rendered miniature business. Drag to pan, plus or minus to zoom.',
-  )
+  get('viewport').setAttribute('aria-label', 'Grove Beverages. Drag to pan, plus or minus to zoom.')
 const zoom = get('zoom')
 zoom.innerHTML = '<button id="in"></button><button id="out"></button><button id="reset"></button>'
 button('in', Plus, 'Zoom in').onclick = () => view.magnify(1.22)
@@ -124,7 +132,7 @@ function select(i: number) {
   get('back').onclick = () => select(-1)
 }
 let resume = false,
-  savedTime = 0
+  savedTime: number = start
 function explore(on: boolean) {
   exploring = on
   if (on) {
@@ -176,6 +184,7 @@ button('replay', RotateCcw, 'Restart story').onclick = () => {
 }
 get('play').onclick = () => play(!playing)
 window.addEventListener('keydown', (e) => {
+  if (desk.dialog.open) return
   if (e.code === 'Space' && !exploring && !(e.target as Element).closest('input,button')) {
     e.preventDefault()
     play(!playing)
@@ -201,23 +210,44 @@ function loop(now: number) {
   if (now - previous < 1000 / 60 - 1) return
   const dt = previous ? Math.min(0.25, (now - previous) / 1000) : 0
   previous = now
+  if (desk.dialog.open) {
+    desk.tick(dt)
+    return
+  }
   if (playing || (exploring && !reduced)) time += dt
   if (playing && !scrubbing) story = (story + dt) % duration
   if (exploring && selected !== -1 && !reduced) {
     if (selected === 1) story = Math.min(24.999, story + dt)
     if (selected === 2) story = Math.min(29.99, story + dt)
   }
-  const { chapter } = snapshot(story)
+  const { chapter, made, cartons } = snapshot(story)
   if (chapter !== lastChapter) {
     lastChapter = chapter
     tabs.forEach((tab, i) => tab.setAttribute('aria-current', String(i === chapter)))
     chime(chapter)
   }
-  if (!exploring || selected !== -1) screen(story)
+  const delivered = story >= 35 && story < 40
+  const c = chapters[chapter]
+  const title = delivered
+    ? 'Delivered a day early'
+    : chapter === 3
+      ? 'Bottling · ' + made + ' of 300'
+      : chapter === 4
+        ? 'Packed ' + cartons + ' of 25 cartons'
+        : c.title
+  if (get('headline').textContent !== title) {
+    get('headline').textContent = title
+    get('when').textContent = delivered
+      ? 'Thursday, 11:00 am'
+      : chapter === 3
+        ? 'Tuesday, 8:0' + Math.floor(made / 60) + ' am'
+        : c.date
+  }
+  dashboard.hidden = chapter !== 3 || (exploring && selected !== 1)
   if (!scrubbing) scrub.value = String(story)
   scrub.style.setProperty('--pct', (story / duration) * 100 + '%')
   const stamp = '0:' + String(Math.floor(story)).padStart(2, '0')
   if (get('clock').textContent !== stamp) get('clock').textContent = stamp
-  view.render(time, story, dt, !exploring)
+  view.render(time, story, dt, !exploring, selected)
 }
 requestAnimationFrame(loop)

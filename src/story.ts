@@ -1,18 +1,36 @@
 export const duration = 45
 export const chapters = [
-  { at: 0, tab: 'AI Chat', title: 'Can we deliver?', app: 'AI Chat', date: 'Monday, 9:00 am' },
-  { at: 6, tab: 'Sales', title: 'An order comes in', app: 'Sales orders', date: 'Monday, 9:15 am' },
-  { at: 10, tab: 'Stock', title: 'What’s in stock?', app: 'Stock', date: 'Monday, 10:00 am' },
+  {
+    at: 0,
+    tab: 'AI Chat',
+    title: 'Can we deliver 500 bottles by Friday?',
+    app: 'AI Chat',
+    date: 'Monday, 9:00 am',
+  },
+  {
+    at: 6,
+    tab: 'Sales',
+    title: 'Sunrise orders 500 bottles',
+    app: 'Sales orders',
+    date: 'Monday, 9:15 am',
+  },
+  { at: 10, tab: 'Stock', title: '200 in stock. 300 to make.', app: 'Stock', date: 'Monday, 10:00 am' },
   {
     at: 15,
     tab: 'Production',
-    title: 'On the line',
+    title: 'Bottling 300 more',
     app: 'Production orders',
     date: 'Tuesday, 8:00 am',
   },
-  { at: 25, tab: 'Packing', title: 'Ready to ship', app: 'Shop floor', date: 'Tuesday, 3:30 pm' },
-  { at: 30, tab: 'Delivery', title: 'On the road', app: 'Delivery orders', date: 'Thursday, 9:00 am' },
-  { at: 40, tab: 'Finance', title: 'Payment received', app: 'Invoices', date: 'Thursday, 3:00 pm' },
+  { at: 25, tab: 'Packing', title: 'Packing 25 cartons', app: 'Shop floor', date: 'Tuesday, 3:30 pm' },
+  {
+    at: 30,
+    tab: 'Delivery',
+    title: 'On the way to Sunrise',
+    app: 'Delivery orders',
+    date: 'Thursday, 9:00 am',
+  },
+  { at: 40, tab: 'Finance', title: 'RM 3,000 received', app: 'Invoices', date: 'Thursday, 3:00 pm' },
 ] as const
 
 export function snapshot(time: number) {
@@ -25,11 +43,11 @@ export function snapshot(time: number) {
   return { chapter, made, cartons, delivered, paid }
 }
 export const locations = [
-  { name: 'Orchard', at: 10, x: -5.6, y: 2.1, z: -3.6 },
-  { name: 'Factory', at: 15, x: 0, y: 3, z: -3.4 },
-  { name: 'Depot', at: 25, x: 5.52, y: 2.95, z: -3.17 },
-  { name: 'Juice bar', at: 6, x: -5, y: 2.54, z: 4.34 },
-  { name: 'Office', at: 40, x: 5, y: 3.2, z: 4.34 },
+  { name: 'Orchard', at: 10, x: -6.35, y: 1.5, z: -4 },
+  { name: 'Factory', at: 15, x: 0, y: 2.25, z: -3.6 },
+  { name: 'Depot', at: 25, x: 6.15, y: 2.3, z: -4.2 },
+  { name: 'Juice bar', at: 6, x: -5.6, y: 1.25, z: 4.72 },
+  { name: 'Office', at: 40, x: 5.55, y: 2.3, z: 4.72 },
 ]
 
 // Empty van backs up to the loading bay. It pulls out again after packing.
@@ -38,7 +56,7 @@ export function route(story: number) {
     const t = Math.max(0, Math.min(1, (v - a) / (b - a)))
     return t * t * (3 - 2 * t)
   }
-  const t = 0.51 * (1 - ease(6, 11, story)) + ease(30, 35, story)
+  const t = (0.32 + 0.19 * ease(-1, 4, story)) * (1 - ease(6, 11, story)) + ease(30, 35, story)
   return {
     x: 5.37 - 10.14 * t,
     z: 0.5 + 1.01 * ease(0.3, 0.7, t),

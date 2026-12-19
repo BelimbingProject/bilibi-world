@@ -3,17 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <meta name="theme-color" content="#f9f8ed" />
-    <title>Bilibi World · A starfruit juice business in miniature</title>
+    <meta name="theme-color" content="#f6f7f5" />
+    <title>Bilibi World · Grove Beverages</title>
     <meta
       name="description"
-      content="Follow an order for 500 bottles through a miniature orchard, factory and juice bar in an interactive Bilibi demo."
+      content="Follow an order for 500 bottles through a working orchard, factory and juice bar in an interactive Bilibi demo."
     />
-    <link rel="icon" href="./favicon.svg" />
+    <link rel="icon" href="./grove.svg" />
   </head>
   <body>
     <header>
-      <div class="brand"><img src="./favicon.svg" alt="" />bilibi <span>World</span></div>
+      <div class="brand">bilibi <span>World</span></div>
       <nav aria-label="View controls">
         <button id="explore" aria-pressed="false"></button>
         <button id="audio"></button>
@@ -26,18 +26,28 @@
           id="viewport"
           tabindex="0"
           role="group"
-          aria-label="Miniature business. Drag to rotate. Use arrow keys to turn and plus or minus to zoom."
+          aria-label="Grove Beverages. Drag to rotate. Use arrow keys to turn and plus or minus to zoom."
         >
           <img
             id="poster"
             src="./world.webp"
-            alt="A miniature starfruit orchard, bottling plant, depot, juice bar and office around a star-shaped fountain."
+            alt="Grove Beverages, a juice processing plant with its own orchard, distribution depot and offices."
           />
           <div id="pins" hidden></div>
         </div>
+        <div id="view-caption" hidden></div>
+        <button type="button" id="section-toggle" hidden></button>
         <div id="zoom"></div>
+        <div id="caption">
+          <div class="narrative">
+            <div id="when"></div>
+            <h1 id="headline"></h1>
+          </div>
+          <div class="screens">
+            <button id="show-dashboard" hidden></button><button id="open-bilibi"></button>
+          </div>
+        </div>
       </div>
-      <aside id="screen"></aside>
     </main>
     <footer>
       <div id="player">
@@ -59,6 +69,36 @@
       </div>
       <div id="legend"></div>
     </footer>
+    <dialog id="computer" aria-label="Bilibi at Grove Beverages">
+      <div class="desk">
+        <div class="glass">
+          <div id="apps">
+            <div class="window-bar">
+              <strong>bilibi</strong><span></span><img src="./grove.svg" alt="" />Grove Beverages<small
+                >DEMO</small
+              >
+            </div>
+            <div class="workspace">
+              <div id="menu" role="navigation" aria-label="Bilibi applications"></div>
+              <section id="screen" aria-label="Illustrative Bilibi screen"></section>
+            </div>
+          </div>
+          <canvas
+            id="readings"
+            width="1280"
+            height="720"
+            hidden
+            role="img"
+            aria-label="Line 01 filling 300 bottles at 60 bottles per minute. Line 02 down due to a cap feeder jam."
+          ></canvas>
+        </div>
+      </div>
+      <div class="desk-controls">
+        <button id="switch-display"></button>
+        <button id="board-play" hidden></button>
+        <button id="close-computer" autofocus></button>
+      </div>
+    </dialog>
     <noscript>Turn on JavaScript to play the Bilibi World story.</noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>

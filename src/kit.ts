@@ -126,37 +126,31 @@ export function label(
     new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
   )
 }
-export function star(
-  parent: Parent,
-  x: number,
-  y: number,
-  z: number,
-  r: number,
-  color: Color = 0xffc423,
-) {
-  const s = new THREE.Shape()
-  for (let i = 0; i < 10; i++) {
-    const a = (i * Math.PI) / 5
-    const d = i % 2 ? r * 0.5 : r
-    const px = Math.sin(a) * d,
-      py = Math.cos(a) * d
-    if (i) s.lineTo(px, py)
-    else s.moveTo(px, py)
+// Two-leaf wordmark shared by the fictitious juice producer's buildings and fleet.
+export function logo(parent: Parent, x: number, y: number, z: number, height: number) {
+  const badge = group(parent, x, y, z)
+  badge.scale.setScalar(height)
+  const leaf = (
+    x0: number,
+    y0: number,
+    c1: number,
+    c2: number,
+    x1: number,
+    y1: number,
+    c3: number,
+    c4: number,
+    color: string,
+  ) => {
+    const shape = new THREE.Shape()
+    shape.moveTo(x0, y0)
+    shape.quadraticCurveTo(c1, c2, x1, y1)
+    shape.quadraticCurveTo(c3, c4, x0, y0)
+    mesh(badge, -2.325, -0.5, 0, new THREE.ShapeGeometry(shape, 10), color)
   }
-  s.closePath()
-  return mesh(
-    parent,
-    x,
-    y,
-    z,
-    new THREE.ExtrudeGeometry(s, {
-      depth: r * 0.12,
-      bevelSize: r * 0.055,
-      bevelThickness: r * 0.06,
-      bevelSegments: 2,
-    }),
-    color,
-  )
+  leaf(0.45, 0.09, 0.04, 0.11, 0.04, 0.62, 0.45, 0.6, '#799558')
+  leaf(0.51, 0.09, 0.44, 0.81, 0.96, 0.92, 1, 0.19, '#164f3f')
+  label(badge, 0.55, 0, 0.002, 3.55, 1, 'GROVE', '#164f3f')
+  return badge
 }
 
 // Bake opaque parts into a shared vertex-coloured mesh in the group's local frame.

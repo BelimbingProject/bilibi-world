@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { batch, box, cyl, group, label, rod } from './kit.ts'
-import { crew } from './crew.ts'
+import { crew, workRoute } from './crew.ts'
 
 // One campus unit is four metres. Keep the entrance lined up with the gap
 // in the orchard fence and the central aisle clear through to the lot board.
@@ -246,15 +246,11 @@ export function lab(parent: T.Group) {
   recorder.root.position.set(0.616, 0.006, -0.129)
   recorder.root.rotation.y = Math.PI - 0.21
   // The inspector carries a sample between the retained lots and optical bench.
+  inspector.root.position.y = 0.006
+  const samples = workRoute([-0.55, -0.526], [-0.55, -0.047], 2.44, 3.65, 4.27)
   function tick(time: number) {
-    const s = (time + 1) % 10
-    const forward = T.MathUtils.smoothstep(s, 1.5, 3.5)
-    const back = T.MathUtils.smoothstep(s, 6.5, 8.5)
-    inspector.root.position.set(-0.55, 0.006, -0.526 + 0.479 * (forward - back))
-    inspector.root.rotation.y =
-      Math.PI * (T.MathUtils.smoothstep(s, 1, 1.75) - T.MathUtils.smoothstep(s, 6, 6.75))
-    inspector.tick(time, (s > 1.5 && s < 3.5) || (s > 6.5 && s < 8.5))
-    recorder.tick(time, false)
+    inspector.tick(time + 0.57, samples)
+    recorder.tick(time)
   }
   tick(0)
   return { tick, display }

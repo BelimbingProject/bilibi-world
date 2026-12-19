@@ -42,7 +42,7 @@
             id="room-frame"
             tabindex="0"
             role="group"
-            aria-label="Fly with WASD or the on-screen stick. Drag to look around. Use Q and E for height. Tap the floor to move or a screen to inspect it."
+            aria-label="Tap to move or inspect a monitor. Slide up or down to change height, sideways to turn. Pinch to zoom. Use two fingers to look around. Keyboard controls are WASD, Q and E, plus and minus."
           ></div>
           <div id="office-loading" role="status">Loading the campus…</div>
           <button id="office-exit" aria-label="Order story"></button>
@@ -54,11 +54,7 @@
             aria-controls="floor-plan"
           ></button>
           <div id="floor-plan" hidden></div>
-          <div id="stick" aria-hidden="true"><i></i></div>
-          <div id="lift">
-            <button aria-label="Fly up" id="ascend"></button
-            ><button aria-label="Fly down" id="descend"></button>
-          </div>
+          <i id="tap-pulse" aria-hidden="true"></i>
           <button id="inspect" hidden></button>
         </section>
         <div id="view-caption" hidden></div>
@@ -94,8 +90,9 @@
         <button id="replay" title="Restart story" aria-label="Restart story"></button>
       </div>
       <div id="office-footer">
-        <span
-          >Drag to look · Tap to move<span class="keys"> · WASD to fly · Q / E for height</span></span
+        <span class="touch-tips">Tap to move · Slide ↕ for height · Pinch to zoom</span>
+        <span class="mouse-tips"
+          >Click to move · Drag sideways to turn · Drag up or down for height · Scroll to zoom</span
         >
         <a href="https://try.bilibi.app/" target="_blank" rel="noopener noreferrer">Try Bilibi</a>
       </div>

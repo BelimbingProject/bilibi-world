@@ -80,7 +80,7 @@ desk.dialog.addEventListener('close', () => {
 const place = params.get('place')?.toLowerCase()
 if (place) office.visit(false, place)
 else if (params.get('chapter')?.toLowerCase() === 'office') office.visit()
-else if (!params.has('chapter') && !embed) office.visit(false)
+else if (!params.has('chapter') && !embed) office.visit(false, 'campus')
 const zoom = get('zoom')
 zoom.innerHTML = '<button id="in"></button><button id="out"></button><button id="reset"></button>'
 button('in', Plus, 'Zoom in').onclick = () => view.magnify(1.22)

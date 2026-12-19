@@ -25,6 +25,9 @@
   color: #576863;
   font-size: 14px;
 }
+#office-footer a {
+  white-space: nowrap;
+}
 #office-footer a,
 .review-panel a {
   color: var(--leaf);
@@ -519,9 +522,7 @@
 }
 #office-map,
 #office-exit,
-#inspect,
-#lift,
-#stick {
+#inspect {
   position: absolute;
   background: #102723de;
   border: 1px solid #ffffff47;
@@ -536,8 +537,7 @@
 }
 #office-map:hover,
 #office-exit:hover,
-#inspect:hover,
-#lift button:hover {
+#inspect:hover {
   background: #23624e;
 }
 #office-map {
@@ -549,19 +549,6 @@
   top: var(--rim);
   left: var(--rim);
   padding: 0 15px;
-}
-#lift {
-  bottom: var(--rim);
-  right: var(--rim);
-  overflow: hidden;
-  display: grid;
-}
-#lift button {
-  height: 48px;
-  width: 46px;
-}
-#lift button:first-child {
-  border-bottom: 1px solid #ffffff4a;
 }
 #inspect {
   bottom: var(--rim);
@@ -575,44 +562,34 @@
 #inspect:hover {
   background: #d0f7dc;
 }
-#stick {
-  bottom: var(--rim);
-  left: var(--rim);
-  width: 112px;
-  height: 112px;
-  border-radius: 100%;
-  background: #12302773;
-  border: 1.5px solid #ffffff99;
-  cursor: move;
-  display: grid;
-  place-items: center;
-}
-#stick i {
+#tap-pulse {
   position: absolute;
-  width: 40%;
-  height: 40%;
-  background: #fafff6eb;
-  box-shadow: 0 2px 6px #122b235e;
-  border-radius: 100%;
   pointer-events: none;
+  border: 2px solid white;
+  box-shadow:
+    0 0 0 2px #173e3699,
+    0 1px 8px #10272377;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  translate: -50% -50%;
+  background: #23725c33;
+  opacity: 0;
 }
-#stick:before,
-#stick:after {
-  position: absolute;
-  content: '';
-  border: solid #fff;
-  border-width: 2px 2px 0 0;
-  width: 7%;
-  height: 7%;
-  pointer-events: none;
+#room-frame {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
 }
-#stick:before {
-  rotate: -45deg;
-  top: 11%;
+.touch-tips {
+  display: none;
 }
-#stick:after {
-  rotate: 135deg;
-  bottom: 11%;
+@media (pointer: coarse), (max-width: 790px) {
+  .touch-tips {
+    display: inline;
+  }
+  .mouse-tips {
+    display: none;
+  }
 }
 #floor-plan {
   position: absolute;
@@ -678,19 +655,10 @@
   color: #815124;
 }
 @container (max-width:640px) or (max-height:450px) {
-  #stick {
-    width: 89px;
-    height: 89px;
-  }
-  #lift button {
-    height: 43px;
-    width: 42px;
-  }
   #inspect {
     font-size: 13px;
     padding: 0 9px;
-    max-width: 40%;
-    left: 55%;
+    max-width: 90%;
   }
   #office-map,
   #office-exit {
@@ -701,8 +669,9 @@
   }
 }
 @media (max-width: 700px) {
-  .keys {
-    display: none;
+  .visiting #office-footer .touch-tips {
+    max-width: none;
+    text-wrap: balance;
   }
   .visiting #office-footer {
     font-size: 12px;

@@ -1,7 +1,7 @@
 // Work routes are specified in the campus coordinate frame. A person walks
 // a leg, stops to check the manifest, and turns before starting the next leg.
 import * as T from 'three'
-import { crew } from './crew.ts'
+import { crew, workRoute } from './crew.ts'
 import { lab } from './lab.ts'
 import { logistics, putaway } from './logistics.ts'
 import { sky } from './sky.ts'
@@ -17,25 +17,18 @@ function rounds(
   faceLine = false,
 ) {
   const person = crew(stage, role, variant)
-  const direction = Math.atan2(a[0] - b[0], a[1] - b[1])
-  const duration = Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.26
-  const half = duration + 3.2
-  return (time: number) => {
-    const clock = (time + offset) % (2 * half),
-      leg = clock % half
-    const reverse = clock >= half
-    const motion = Math.min(leg / duration, 1)
-    const t = reverse ? 1 - motion : motion
-    person.root.position.set(T.MathUtils.lerp(a[0], b[0], t), feet, T.MathUtils.lerp(a[1], b[1], t))
-    const heading = direction + Math.PI * Number(reverse)
-    const turn = T.MathUtils.smoothstep(leg, half - 0.82, half)
-    // Operators turn to inspect the machine, check their tablet, then walk
-    // back along the marked aisle. The other staff turn at the end of a leg.
-    person.root.rotation.y = faceLine
-      ? heading * (1 - T.MathUtils.smoothstep(leg, duration, duration + 0.62) - turn)
-      : heading + Math.PI * turn
-    person.tick(time + offset, leg < duration)
-  }
+  const speed = 0.258 + 0.027 * Math.sin(offset * 1.31 + variant)
+  const duration = Math.hypot(b[0] - a[0], b[1] - a[1]) / speed + 0.49
+  const path = workRoute(
+    a,
+    b,
+    duration,
+    3.7 + 0.64 * Math.cos(offset),
+    4.12 + 0.8 * Math.sin(variant + offset),
+    faceLine ? 0 : undefined,
+  )
+  person.root.position.y = feet
+  return (time: number) => person.tick(time + offset, path)
 }
 
 export function shift(stage: T.Group) {

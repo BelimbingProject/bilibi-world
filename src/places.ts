@@ -1,5 +1,7 @@
-import type { Group } from 'three'
-import { ball, box, cyl, group, label, logo, rod } from './kit.ts'
+import { MathUtils, Vector3, type Group } from 'three'
+import { form } from './crew.ts'
+import { portrait } from './portraits.ts'
+import { ball, batch, box, cyl, group, label, logo, rod } from './kit.ts'
 
 // These are built inside each existing facade, in four-metre campus units.
 // The street is +Z. A visitor comes in via dock 03 or the east café door.
@@ -121,42 +123,248 @@ export function walkableWarehouse(p: Group) {
   dispatch(p)
 }
 
-// Aproned server handing over a drink at the opening in the street counter.
-function barista(p: Group) {
-  const person = group(p, 0.217, 0, 0.061)
-  const skin = '#bc805c',
-    apron = '#305949',
-    hair = '#352923'
+// The barista and fruit graders work over fixed surfaces. Each task specifies
+// palm positions. A two-link elbow solver lets them turn and lean without
+// sliding their hands off the cup, fruit or tablet.
+const down = new Vector3(0, -1, 0)
+function joint(p: Group, x = 0, y = 0, z = 0) {
+  const g = group(p, x, y, z)
+  g.userData.dynamic = true
+  return g
+}
+function reachArm(p: Group, side: number, skin: number, shirt: number, atBar: boolean) {
+  const sleeve = joint(p),
+    forearm = joint(p),
+    hand = joint(p)
+  const upper = 0.078,
+    lower = 0.076
+  form(
+    sleeve,
+    shirt,
+    [
+      [-0.061, 0.014, 0.014],
+      [-0.058, 0.016, 0.016],
+      [-0.04, 0.015, 0.016],
+      [-0.015, 0.017, 0.018],
+      [0.004, 0.016, 0.015],
+      [0.014, 0.006, 0.008],
+    ],
+    9,
+  )
+  cyl(sleeve, 0, -0.055, 0, 0.0165, 0.005, atBar ? 0xdcd2bf : 0x344a48, 9)
+  cyl(sleeve, 0, -0.067, 0, 0.013, 0.024, skin, 9, 0.014)
+  form(
+    forearm,
+    skin,
+    [
+      [-0.079, 0.008, 0.009],
+      [-0.069, 0.007, 0.008],
+      [-0.036, 0.01, 0.011],
+      [-0.015, 0.013, 0.014],
+      [0, 0.013, 0.013],
+      [0.009, 0.008, 0.008],
+    ],
+    9,
+  )
+  if (side < 0) {
+    cyl(forearm, 0, -0.059, 0, 0.01, 0.007, iron, 9)
+    cyl(forearm, side * 0.009, -0.059, 0, 0.005, 0.003, mist, 10).rotation.z = Math.PI / 2
+  }
+  ball(hand, 0, 0, 0.004, 0.007, 0.011, 0.015, skin)
+  for (let i = 0; i < 4; i++) {
+    const y = i * 0.0047 - 0.007
+    rod(hand, [0, y, -0.003], [-side * 0.006, y, -0.018 + Math.abs(i - 2) * 0.002], 0.00245, skin, 6)
+  }
+  rod(hand, [0, 0.006, 0.009], [-side * 0.011, 0.01, 0.003], 0.0037, skin, 7)
+  for (const part of [sleeve, forearm, hand]) batch(part)
+  const axis = new Vector3(),
+    bend = new Vector3(),
+    segment = new Vector3()
+  function update(torso: Group) {
+    const shoulder = sleeve.position
+      .set(side * 0.046, 0.104, -0.004)
+      .applyQuaternion(torso.quaternion)
+      .add(torso.position)
+    const wrist = hand.position
+    axis.subVectors(wrist, shoulder)
+    const distance = axis.length()
+    axis.normalize()
+    const along = (distance * distance + upper * upper - lower * lower) / (2 * distance)
+    const offset = Math.sqrt(Math.max(0, upper * upper - along * along))
+    // Bend out to either side when working over the lip of the counter.
+    bend.set(side * (atBar ? 1.1 : 0.59), atBar ? -0.36 : -1, 0.58)
+    bend.addScaledVector(axis, -bend.dot(axis)).normalize()
+    const elbow = forearm.position
+      .copy(shoulder)
+      .addScaledVector(axis, along)
+      .addScaledVector(bend, offset)
+    sleeve.quaternion.setFromUnitVectors(down, segment.subVectors(elbow, shoulder).normalize())
+    forearm.quaternion.setFromUnitVectors(down, segment.subVectors(wrist, elbow).normalize())
+  }
+  return { hand, update }
+}
+export function attendant(p: Group, id: 0 | 1 | 2, shirt: number) {
+  const atBar = id === 0
+  const skin = [0xc48d69, 0x996146, 0xdaaa7e][id]
+  const pants = [0x30383b, 0x41504a, 0x2f4657][id]
+  const spine = joint(p, 0, 0.223)
   for (const s of [-1, 1]) {
-    const x = 0.027 * s
-    rod(person, [x, 0.025, 0], [x, 0.221, 0], 0.021, iron)
-    ball(person, x, 0.015, 0.013, 0.018, 0.015, 0.035, iron)
-    const hand = s === 1 ? 0.262 : 0.307
-    rod(person, [s * 0.042, 0.332, 0.008], [s * 0.061, 0.28, 0.041], 0.017, cream)
-    rod(person, [s * 0.061, 0.28, 0.041], [s * 0.048, 0.303, hand - 0.19], 0.012, skin)
-    ball(person, s * 0.048, 0.303, hand - 0.19, 0.011, 0.009, 0.019, skin)
-    rod(person, [s * 0.025, 0.347, 0.027], [s * 0.024, 0.303, 0.044], 0.004, apron, 6)
+    const leg = group(p, s * 0.026, 0, s * 0.011)
+    form(
+      leg,
+      pants,
+      [
+        [0.02, 0.015, 0.016],
+        [0.032, 0.017, 0.017],
+        [0.044, 0.016, 0.018],
+        [0.073, 0.018, 0.021],
+        [0.112, 0.017, 0.018, -0.006],
+        [0.119, 0.018, 0.02, -0.006],
+        [0.145, 0.019, 0.02],
+        [0.181, 0.022, 0.024],
+        [0.214, 0.023, 0.027, -s * 0.011],
+        [0.228, 0.019, 0.023, -s * 0.011],
+      ],
+      9,
+    )
+    const shoe = group(leg, 0, 0, -0.009)
+    shoe.rotation.y = -s * 0.12
+    form(
+      shoe,
+      0x322b26,
+      [
+        [0, 0.016, 0.035, -0.002],
+        [0.006, 0.017, 0.036, -0.002],
+        [0.016, 0.016, 0.034, -0.002],
+        [0.019, 0.016, 0.028, 0.004],
+        [0.027, 0.015, 0.018, 0.009],
+      ],
+      10,
+    )
+    if (!atBar) cyl(leg, 0, 0.043, 0, 0.019, 0.046, 0x383932, 10, 0.021)
   }
-  cyl(person, 0, 0.26, 0, 0.047, 0.164, cream, 12, 0.055).scale.z = 0.71
-  cyl(person, 0, 0.215, 0, 0.05, 0.091, apron, 12, 0.046).scale.z = 0.74
-  box(person, 0, 0.277, 0.037, 0.067, 0.084, 0.009, apron)
-  box(person, 0, 0.264, 0.043, 0.048, 0.031, 0.004, '#244838')
-  cyl(person, 0, 0.352, 0.009, 0.015, 0.04, skin, 9)
-  const head = group(person, 0, 0.387, 0.016)
-  head.rotation.set(0.158, -0.253, 0)
-  ball(head, 0, 0, 0, 0.022, 0.031, 0.026, skin)
-  ball(head, 0, 0.011, -0.008, 0.024, 0.025, 0.027, hair)
-  for (const side of [-1, 1]) {
-    ball(head, 0.008 * side, 0, 0.024, 0.0016, 0.0012, 0.0014, hair)
-    ball(head, 0.021 * side, -0.004, 0, 0.004, 0.007, 0.004, skin)
+  form(
+    p,
+    pants,
+    [
+      [0.192, 0.034, 0.026],
+      [0.206, 0.045, 0.03],
+      [0.236, 0.042, 0.03],
+    ],
+    12,
+  )
+  form(
+    spine,
+    shirt,
+    [
+      [-0.009, 0.046, 0.033],
+      [0.004, 0.045, 0.034],
+      [0.017, 0.042, 0.031],
+      [0.048, 0.038, 0.03],
+      [0.081, 0.047, 0.033, -0.004],
+      [0.102, 0.052, 0.03, -0.005],
+      [0.114, 0.043, 0.024, -0.005],
+      [0.122, 0.018, 0.017, -0.006],
+    ],
+    12,
+  )
+  cyl(spine, 0, 0.135, -0.009, 0.014, 0.044, skin, 12, 0.012)
+  cyl(spine, 0, 0.121, -0.006, 0.02, 0.009, shirt, 12, 0.019)
+  if (atBar) {
+    const apron = 0x285645
+    form(
+      spine,
+      apron,
+      [
+        [-0.055, 0.055, 0.039, -0.003],
+        [0, 0.048, 0.035],
+        [0.024, 0.045, 0.034],
+        [0.064, 0.038, 0.036, -0.004],
+        [0.092, 0.036, 0.037, -0.004],
+      ],
+      14,
+    )
+    for (const s of [-1, 1])
+      rod(spine, [s * 0.022, 0.091, -0.034], [s * 0.018, 0.123, -0.009], 0.004, apron, 6)
+    box(spine, 0, 0.041, -0.04, 0.049, 0.027, 0.003, 0x1d493b)
+    box(spine, 0.015, 0.077, -0.04, 0.018, 0.008, 0.002, cream)
+  } else {
+    for (const s of [-1, 1])
+      box(spine, s * 0.024, 0.072, -0.031, 0.019, 0.025, 0.004, shirt).rotation.y = -s * 0.34
+    for (let i = 0; i < 4; i++)
+      box(spine, 0, 0.092 - i * 0.016, -0.038 + i * 0.0023, 0.002, 0.002, 0.002, cream)
+    cyl(spine, 0, 0.001, 0, 0.046, 0.01, 0x543d2b, 12).scale.z = 0.76
   }
-  ball(head, 0, -0.006, 0.025, 0.003, 0.005, 0.004, skin)
-  box(head, 0, -0.015, 0.022, 0.009, 0.001, 0.001, walnut)
-  ball(head, 0, 0.019, 0, 0.026, 0.018, 0.028, leaf)
-  ball(head, 0, 0.013, 0.028, 0.026, 0.003, 0.019, leaf)
-  cyl(person, -0.048, 0.313, 0.136, 0.015, 0.052, '#ed922a', 10, 0.019)
-  cyl(person, -0.048, 0.341, 0.136, 0.02, 0.005, cream, 10)
-  rod(person, [-0.048, 0.342, 0.136], [-0.057, 0.366, 0.136], 0.0018, cream, 6)
+  const head = joint(spine, 0, 0.167, -0.013)
+  const { eyes, lips } = portrait(head, id + 2, skin, 0x35231b, 'office')
+  if (!atBar) {
+    cyl(head, 0, 0.016, 0, 0.045, 0.0028, 0xbda46d, 18, 0.043).scale.z = 1.1
+    cyl(head, 0, 0.027, 0.001, 0.026, 0.022, 0xd9bd86, 14, 0.021).scale.z = 1.19
+    cyl(head, 0, 0.021, 0.001, 0.026, 0.005, 0x62432c, 14).scale.z = 1.18
+    batch(head)
+  }
+  const left = reachArm(p, -1, skin, shirt, atBar),
+    right = reachArm(p, 1, skin, shirt, atBar)
+  batch(spine)
+  const update = (t: number, lean: number, turn: number, nod: number, gaze: number) => {
+    const time = t + id * 2.436
+    const sway = Math.sin(0.75 * time + 0.38 * Math.sin(1.13 * time))
+    spine.rotation.set(-lean + 0.012 * Math.sin(time * 1.74), turn, 0.026 * sway, 'YXZ')
+    head.rotation.set(
+      -nod + 0.014 * Math.sin(1.22 * time),
+      gaze + 0.022 * Math.sin(time * 1.011),
+      0.028 * Math.sin(1.76 * time),
+      'YXZ',
+    )
+    const cycle = time % 10.76
+    const blink = Math.min(Math.abs(cycle - 1.49), Math.abs(cycle - 5.71), Math.abs(cycle - 8.55))
+    eyes.scale.y = 0.035 + 0.965 * MathUtils.smoothstep(blink, 0, 0.084)
+    left.update(spine)
+    right.update(spine)
+  }
+  return { left: left.hand, right: right.hand, update, lips }
+}
+
+// Lift the drink from the worktop, turn to the customer, and set it down
+// beside the till. The free hand can brace against the stone counter.
+export function barista(p: Group) {
+  const person = group(p, 0.217, 0.06, 0.003)
+  person.rotation.y = Math.PI
+  const server = attendant(person, 0, 0xf3eddf)
+  const drink = joint(person)
+  cyl(drink, 0, 0, 0, 0.014, 0.05, '#ec9c24', 14, 0.018)
+  cyl(drink, 0, -0.003, 0, 0.0168, 0.017, cream, 14, 0.0175)
+  cyl(drink, 0, 0.026, 0, 0.019, 0.004, leaf, 14)
+  rod(drink, [0, 0.027, 0], [-0.009, 0.051, 0], 0.0017, cream, 6)
+  batch(drink)
+  const grip = new Vector3()
+  return (time: number) => {
+    const t = (time + 0.65) % 9.67
+    const ease = (a: number, b: number) => MathUtils.smoothstep(t, a, b)
+    const pass = ease(0.73, 1.66) - ease(6.68, 7.89)
+    const lift = ease(0.45, 0.91) - ease(1.54, 1.92) + ease(6.45, 6.96) - ease(7.63, 8.1)
+    const release = ease(2.04, 2.73) - ease(5.68, 6.32)
+    const talk = ease(1.07, 1.46) - ease(2.66, 2.97)
+    const look = ease(0.58, 1.32) - ease(4.48, 5.21)
+    drink.position.set(0.063 - 0.046 * pass, 0.302 + 0.028 * lift, -0.089 - 0.074 * pass)
+    server.right.rotation.z = -release * (1.17 + 0.14 * Math.sin(time * 3))
+    server.right.position
+      .copy(drink.position)
+      .add(grip.set(0.022 + 0.045 * release, 0.004 + 0.011 * release, 0.007 + 0.066 * release))
+    server.left.position.set(
+      -0.062 + 0.008 * lift,
+      0.294 + 0.001 * Math.sin(2.31 * time),
+      -0.086 + 0.009 * look,
+    )
+    server.lips.scale.y = 1 + talk * (0.3 + 0.18 * Math.sin(20 * time) + 0.12 * Math.sin(32.6 * time))
+    server.update(
+      time,
+      0.085 + 0.16 * (pass - release),
+      -0.085 + 0.15 * pass,
+      0.51 - 0.64 * look + 0.043 * Math.sin(8 * time) * talk,
+      (-0.53 + 0.32 * pass) * (1 - look) + 0.036 * look,
+    )
+  }
 }
 
 function cafeBar(p: Group) {
@@ -222,7 +430,6 @@ function cafeBar(p: Group) {
     box(p, -1.503, y, -1.112, 0.298, 0.081, 0.009, cream)
     logo(p, -1.503, y, -1.105, 0.052)
   }
-  barista(p)
 }
 
 export function walkableShop(p: Group) {

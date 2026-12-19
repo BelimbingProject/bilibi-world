@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { portrait } from './portraits.ts'
 import { batch, box, group } from './kit.ts'
 
 type Point = [number, number, number]
@@ -8,15 +9,22 @@ const tau = Math.PI * 2
 const up = new T.Vector3(0, 1, 0)
 
 const male = (id: number) => id === 1 || id === 3 || id === 6
+const breadth = [0.88, 0.995, 0.932, 1.045, 0.932, 0.95, 0.962]
 const cast = [
   { shirt: 0x286e69, skin: 0xc48964, hair: 0x241c19, trousers: 0x21323b },
   { shirt: 0x8caec5, skin: 0xd6a07b, hair: 0x211f1f, trousers: 0x31343a },
   { shirt: 0x9f6543, skin: 0xbe8260, hair: 0xd2b397, trousers: 0x4c4741 },
-  { shirt: 0x39495b, skin: 0x8f593d, hair: 0x241e1b, trousers: 0x4b4542 },
-  { shirt: 0xc5b5a5, skin: 0xd99b79, hair: 0x462b23, trousers: 0x424249 },
-  { shirt: 0x99604c, skin: 0xcc926e, hair: 0x362115, trousers: 0x403b41 },
+  { shirt: 0x304462, skin: 0x8f593d, hair: 0x241e1b, trousers: 0x4b4542 },
+  { shirt: 0xc3a68f, skin: 0xd99b79, hair: 0x462b23, trousers: 0x424249 },
+  { shirt: 0x894738, skin: 0xcc926e, hair: 0x362115, trousers: 0x403b41 },
   { shirt: 0x315771, skin: 0x9d6551, hair: 0x201d1b, trousers: 0x252e33 },
 ]
+
+// The boardroom note-taker and the sales manager share a rig.
+const manager = { shirt: 0x565961, skin: 0xbc8163, hair: 0x665854, trousers: 0x333944 }
+function palette(id: number, typing: boolean) {
+  return id === 1 && typing ? manager : cast[id]
+}
 
 function shade(color: number, amount: number) {
   return new T.Color(color).multiplyScalar(amount).getHex()
@@ -84,321 +92,9 @@ function taper(p: T.Group, a: Point, b: Point, radii: number[], color: number, s
   return m
 }
 
-function face(p: T.Group, id: number) {
-  const { skin, hair } = cast[id]
-  const dim = shade(skin, 0.59)
-  loft(
-    p,
-    [
-      [-0.105, 0.018, 0.026, -0.061],
-      [-0.101, 0.031, 0.043, -0.05],
-      [-0.089, 0.046, 0.063, -0.031],
-      [-0.062, 0.061, 0.079, -0.014],
-      [-0.037, 0.069, 0.087, -0.007],
-      [-0.018, 0.073, 0.094, -0.002],
-      [0.004, 0.072, 0.095, 0.001],
-      [0.015, 0.072, 0.098, 0],
-      [0.035, 0.071, 0.094, 0.002],
-      [0.07, 0.056, 0.075, 0.009],
-      [0.09, 0.039, 0.054, 0.011],
-      [0.103, 0.029, 0.044, 0.01],
-      [0.111, 0.005, 0.011, 0.01],
-    ],
-    skin,
-    24,
-  )
-  loft(
-    p,
-    [
-      [-0.038, 0.013, 0.006, -0.093],
-      [-0.032, 0.016, 0.011, -0.097],
-      [-0.025, 0.011, 0.013, -0.101],
-      [0.008, 0.008, 0.004, -0.094],
-    ],
-    skin,
-    12,
-  )
-  // Tilt the eyes around the face. Both lids share one scale pivot for each blink.
-  const eyes = group(p)
-  eyes.userData.dynamic = true
-  const lips = group(p, 0, -0.06, -0.094)
-  lips.userData.dynamic = id === 3 || id === 4
-  const rim = id === 5 ? 0x9f7c4f : 0x302f2d
-  const glasses = id === 1 || id === 3 || id === 5
-  ribbon(
-    lips,
-    [
-      [-0.019, 0.001, 0.003],
-      [0, -0.001, -0.001],
-      [0.019, 0.001, 0.003],
-    ],
-    0.0017,
-    shade(skin, 0.32),
-    6,
-  )
-  oval(lips, [0, -0.005, 0.001], [0.015, 0.002, 0.002], dim)
-  for (const s of [-1, 1]) {
-    const eye = group(eyes, s * 0.031, 0, -0.0845)
-    eye.rotation.y = -0.49 * s
-    oval(eye, [0, 0, 0], [0.014, 0.0044, 0.0037], 0xe8d6c0)
-    oval(eye, [-s * 0.001, 0, -0.0034], [0.0045, 0.0043, 0.002], 0x30231e)
-    oval(eye, [-s * 0.001 + 0.0015, 0.0015, -0.0052], [0.0008, 0.0008, 0.0006], 0xf9eade, 5)
-    ribbon(
-      eye,
-      [
-        [-0.014 * s, 0, -0.0007],
-        [0, 0.0036, -0.0018],
-        [0.016 * s, 0.001, 0.0007],
-      ],
-      0.00145,
-      hair,
-      6,
-    )
-    ribbon(
-      p,
-      [
-        [0.018 * s, -0.001, -0.093],
-        [0.032 * s, -0.001, -0.085],
-        [0.044 * s, 0.001, -0.075],
-      ],
-      0.001,
-      dim,
-      5,
-    )
-    ribbon(
-      p,
-      [
-        [s * 0.014, 0.014, -0.097],
-        [s * 0.032, 0.019, -0.089],
-        [s * 0.051, 0.015, -0.071],
-      ],
-      0.0026,
-      0x392722,
-      7,
-    )
-    if (id !== 2) {
-      oval(p, [s * 0.072, -0.012, 0.003], [0.011, 0.028, 0.018], skin, 10).rotation.x = 0.21
-      oval(p, [s * 0.081, -0.011, 0.002], [0.003, 0.016, 0.011], dim)
-      ribbon(
-        p,
-        [
-          [s * 0.082, -0.026, 0],
-          [s * 0.084, -0.007, 0.008],
-          [s * 0.08, 0.007, 0],
-          [s * 0.079, -0.004, -0.006],
-        ],
-        0.0023,
-        skin,
-      )
-      if (id === 0 || id === 4) oval(p, [s * 0.082, -0.033, -0.003], [0.0037, 0.0037, 0.0037], 0xecd0a1)
-    }
-    if (glasses) {
-      // Slender browline glasses. The temple arms rest just above the ears.
-      ribbon(
-        p,
-        [
-          [s * 0.006, 0.009, -0.104],
-          [s * 0.028, 0.013, -0.101],
-          [s * 0.056, 0.01, -0.092],
-          [s * 0.07, 0.006, -0.065],
-          [s * 0.078, 0.002, 0.012],
-        ],
-        0.0022,
-        rim,
-        15,
-      )
-      ribbon(
-        p,
-        [
-          [s * 0.006, 0.009, -0.104],
-          [s * 0.012, -0.015, -0.101],
-          [s * 0.044, -0.018, -0.096],
-          [s * 0.056, 0.01, -0.092],
-        ],
-        0.0012,
-        0x695248,
-        14,
-      )
-      oval(p, [s * 0.067, 0.006, -0.078], [0.002, 0.002, 0.006], 0xb6ac90)
-    }
-  }
-  if (glasses)
-    ribbon(
-      p,
-      [
-        [-0.007, 0.005, -0.104],
-        [0, 0.008, -0.105],
-        [0.007, 0.005, -0.104],
-      ],
-      0.0016,
-      rim,
-    )
-  // Curved hairline over temples and nape. Thin highlight ridges follow
-  // the sweep over the crown, converging into the tie for the ponytail.
-  const cap = group(p)
-  const scarf = id === 2
-  const bob = id === 4
-  const short = male(id)
-  const height = scarf ? 0.137 : short ? 0.13 : 0.131
-  const w = scarf ? 0.106 : short ? 0.085 : bob ? 0.096 : 0.085
-  const d = scarf ? 0.132 : short ? 0.116 : 0.118
-  function surface(a: number, v: number): Point {
-    const back = Math.cos(a)
-    const side = Math.sin(a)
-    const hairline = scarf
-      ? 1.48 + 0.49 * back + 0.2 * side * side
-      : 1.55 + 0.57 * back + 0.045 * side * side + 0.045 * Math.sin(a * 6)
-    const u = v * hairline
-    const co = Math.cos(u),
-      si = Math.sin(u)
-    const flow = 1 + 0.014 * Math.sin(a * 17 + u * 2.5) + 0.011 * Math.sin(a * 9 + u)
-    return [
-      si * side * w * flow + 0.003 * co,
-      co * height - 0.002 + (!short && back > 0 ? -0.016 * back * v : 0),
-      0.009 + si * back * d * flow,
-    ]
-  }
-  const verts: number[] = [],
-    idx: number[] = []
-  const n = 32
-  for (let j = 0; j <= 13; j++)
-    for (let i = 0; i < n; i++) {
-      const angle = (tau * i) / n
-      const xyz = surface(angle, (j + 0.07) / 13.07)
-      verts.push(...xyz)
-      const a = j * n + i,
-        b = j * n + ((i + 1) % n)
-      if (j < 13) idx.push(a, a + n, b, b, a + n, b + n)
-    }
-  const geom = new T.BufferGeometry()
-  geom.setAttribute('position', new T.Float32BufferAttribute(verts, 3))
-  geom.setIndex(idx)
-  geom.computeVertexNormals()
-  solid(cap, geom, hair)
-  for (let i = 0; i < n; i += 2) {
-    const a = (tau * i) / n
-    const strand = [0.04, 0.24, 0.48, 0.7, 0.87, 0.98].map((t) => surface(a + 0.09 * (1 - t), t))
-    ribbon(cap, strand, scarf ? 0.0016 : 0.00082, shade(hair, 1.1 + 0.28 * Math.cos(i * 11)), 8)
-  }
-  if (id === 5) {
-    // Wrapped bun, clasp and brass earrings.
-    oval(p, [0, 0.059, 0.102], [0.054, 0.055, 0.05], hair, 14)
-    for (let i = 0; i < 4; i++) {
-      const ring = new T.TorusGeometry(0.052 - i * 0.004, 0.0035, 4, 18)
-      const twist = solid(p, ring, shade(hair, 1.23))
-      twist.rotation.x = -0.45
-      twist.position.set(0, 0.061 + i * 0.006, 0.108 + i * 0.009)
-    }
-    box(p, 0, 0.031, 0.144, 0.065, 0.008, 0.007, 0xb89052).rotation.z = 0.12
-    for (const side of [-1, 1]) {
-      const loop = solid(p, new T.TorusGeometry(0.009, 0.0016, 4, 12), 0xc2a35d)
-      loop.position.set(side * 0.082, -0.04, 0)
-      loop.rotation.y = side * 0.5
-    }
-  }
-  if (id === 6) {
-    // The operations coordinator takes calls on a single-ear headset.
-    const band: Point[] = []
-    for (let k = 0; k <= 12; k++) {
-      const a = (Math.PI * k) / 12
-      band.push([Math.cos(a) * 0.093, Math.sin(a) * 0.137, 0.014])
-    }
-    ribbon(p, band, 0.007, 0x282e33, 18)
-    oval(p, [-0.092, -0.01, 0.009], [0.009, 0.015, 0.022], 0x242728)
-    oval(p, [0.091, -0.009, 0.009], [0.018, 0.045, 0.036], 0x242728, 12)
-    oval(p, [0.105, -0.009, 0.009], [0.011, 0.032, 0.026], 0x46545a)
-    oval(p, [0.116, -0.009, 0.009], [0.001, 0.002, 0.005], 0x8ab6b3)
-    ribbon(
-      p,
-      [
-        [0.108, -0.025, 0.003],
-        [0.101, -0.045, -0.062],
-        [0.069, -0.061, -0.094],
-        [0.042, -0.063, -0.105],
-      ],
-      0.0022,
-      0x3c4248,
-    )
-    oval(p, [0.042, -0.063, -0.105], [0.012, 0.005, 0.006], 0x28292d)
-  }
-  if (id === 0) {
-    oval(p, [0, 0.004, 0.11], [0.045, 0.042, 0.043], hair, 12)
-    oval(p, [0, 0.002, 0.146], [0.028, 0.03, 0.013], 0x8c754e)
-    loft(
-      p,
-      [
-        [-0.23, 0.007, 0.006, 0.163, 0.024],
-        [-0.204, 0.024, 0.016, 0.177, 0.013],
-        [-0.16, 0.037, 0.027, 0.192],
-        [-0.128, 0.041, 0.033, 0.192],
-        [-0.086, 0.045, 0.034, 0.19],
-        [-0.05, 0.045, 0.034, 0.183],
-        [-0.012, 0.036, 0.024, 0.173],
-        [0.012, 0.022, 0.022, 0.157],
-        [0.021, 0.014, 0.01, 0.155],
-      ],
-      hair,
-      20,
-      0.088,
-    )
-    for (let i = 0; i < 8; i++) {
-      const a = (i * tau) / 8
-      ribbon(
-        p,
-        [
-          [0.02 * Math.sin(a), 0.014, 0.157 + 0.013 * Math.cos(a)],
-          [0.04 * Math.sin(a), -0.056, 0.186 + 0.033 * Math.cos(a)],
-          [0.041 * Math.sin(a), -0.13, 0.19 + 0.032 * Math.cos(a)],
-          [0.01 + 0.025 * Math.sin(a), -0.2, 0.177 + 0.015 * Math.cos(a)],
-          [0.02 + 0.009 * Math.sin(a), -0.226 + Math.sin(i * 7) * 0.012, 0.163],
-        ],
-        0.0016,
-        shade(hair, 1.4 + 0.5 * Math.sin(i * 8)),
-        8,
-      )
-    }
-  }
-  if (bob || scarf) {
-    loft(
-      p,
-      [
-        [-0.157, 0.085, 0.06, 0.055],
-        [-0.131, 0.096, 0.067, 0.05],
-        [-0.086, 0.104, 0.072, 0.042],
-        [-0.027, 0.098, 0.076, 0.04],
-        [0.029, 0.089, 0.075, 0.033],
-        [0.058, 0.079, 0.062, 0.032],
-      ],
-      hair,
-      22,
-      0.032,
-    )
-    for (const s of [-1, 1]) {
-      oval(p, [s * 0.079, -0.055, -0.014], [0.026, 0.092, 0.055], hair, 11).rotation.x = -0.46
-      if (scarf)
-        ribbon(
-          p,
-          [
-            [s * 0.066, 0.082, -0.062],
-            [s * 0.082, 0.012, -0.087],
-            [s * 0.073, -0.07, -0.046],
-            [s * 0.027, -0.112, -0.077],
-            [0, -0.114, -0.085],
-          ],
-          0.009,
-          shade(hair, 0.96),
-          16,
-        )
-    }
-  }
-  batch(eyes)
-  if (lips.userData.dynamic) batch(lips)
-  return { eyes, lips }
-}
-
-function clothes(p: T.Group, legs: T.Group, id: number, h: number) {
-  const { shirt, skin, hair, trousers } = cast[id]
-  const b = male(id) ? 1 : 0.91
+function clothes(p: T.Group, legs: T.Group, id: number, h: number, typing: boolean) {
+  const { shirt, skin, hair, trousers } = palette(id, typing)
+  const b = breadth[id]
   const seam = shade(shirt, 0.75)
   // Sloped shoulders narrow towards the collar. The seated waist
   // compresses into small folds immediately above the belt.
@@ -417,7 +113,7 @@ function clothes(p: T.Group, legs: T.Group, id: number, h: number) {
       [0.707, 0.151, 0.108, 0.036],
       [0.735, 0.146, 0.111, 0.028],
       [0.792, 0.157, 0.112, 0.011],
-      [0.853, 0.168, 0.117, -0.004],
+      [0.837, 0.168, 0.117, -0.004],
       [h - 0.13, 0.174, 0.122, -0.017],
       [h - 0.075, 0.18, 0.114, -0.02],
       [h - 0.023, 0.191, 0.102, -0.026],
@@ -428,9 +124,9 @@ function clothes(p: T.Group, legs: T.Group, id: number, h: number) {
     ],
     shirt,
     22,
-    0.038,
+    0.024,
   )
-  const yoke = shade(shirt, 1.08)
+  const yoke = shade(shirt, 1.15)
   ribbon(
     body,
     [
@@ -455,32 +151,106 @@ function clothes(p: T.Group, legs: T.Group, id: number, h: number) {
       0.002,
       seam,
     )
+    // Pleat across the yoke and a soft fold down the sides of the shirt.
     ribbon(
       body,
       [
         [s * 0.063, h - 0.052, 0.073],
-        [s * 0.064, 0.876, 0.094],
-        [s * 0.055, 0.789, 0.121],
-        [s * 0.059, 0.712, 0.14],
+        [s * 0.064, 0.876, 0.1],
+        [s * 0.055, 0.789, 0.118],
+        [s * 0.059, 0.712, 0.133],
       ],
       0.0035,
       yoke,
     )
-    if (s === 1)
-      for (let j = 0; j < 5; j++)
-        oval(body, [0, 0.7 + 0.068 * j, -0.079 - 0.014 * j], [0.005, 0.005, 0.003], 0xd9d6ca)
+  }
+  // Turned collars read from behind. The inner shirt and lapels open
+  // across the chest when the presenter turns towards the screen.
+  const formal = id === 3 || id === 5 || (id === 1 && typing)
+  const trim = formal ? 0xe5e2d9 : yoke
+  if (id !== 2) {
+    const collar = group(body, 0, h, -0.058)
+    for (const side of [-1, 1]) {
+      loft(
+        collar,
+        [
+          [-0.043, 0.004, 0.003, -0.087, side * 0.061],
+          [-0.018, 0.018, 0.008, -0.083, side * 0.057],
+          [0.012, 0.033, 0.008, -0.069, side * 0.052],
+          [0.042, 0.042, 0.007, -0.046, side * 0.048],
+          [0.068, 0.03, 0.013, -0.046, side * 0.047],
+          [0.082, 0.02, 0.012, -0.052, side * 0.043],
+        ],
+        trim,
+        10,
+      )
+      if (formal) {
+        loft(
+          collar,
+          [
+            [-0.225, 0.004, 0.004, -0.05, side * 0.01],
+            [-0.124, 0.034, 0.009, -0.086, side * 0.051],
+            [-0.055, 0.048, 0.011, -0.08, side * 0.083],
+            [-0.035, 0.044, 0.011, -0.07, side * 0.094],
+            [-0.032, 0.032, 0.011, -0.073, side * 0.09],
+            [-0.021, 0.047, 0.012, -0.07, side * 0.092],
+            [0.051, 0.015, 0.008, -0.036, side * 0.087],
+          ],
+          shade(shirt, 1.32),
+          12,
+        )
+      }
+    }
+    if (formal)
+      loft(
+        collar,
+        [
+          [-0.206, 0.005, 0.004, -0.05],
+          [-0.139, 0.023, 0.014, -0.074],
+          [-0.053, 0.043, 0.013, -0.081],
+          [0.031, 0.042, 0.01, -0.057],
+          [0.073, 0.039, 0.011, -0.059],
+        ],
+        trim,
+        12,
+      )
+    for (let j = 0; j < 3; j++) {
+      oval(
+        collar,
+        [0, -0.018 - j * 0.054, -0.089 - j * 0.001],
+        [0.005, 0.005, 0.003],
+        formal ? 0xbcbaa7 : 0xd9d6ca,
+      )
+    }
+    if (id === 1 || id === 6) {
+      const t = shade(shirt, 0.8)
+      for (const side of [-1, 1]) {
+        ribbon(
+          body,
+          [
+            [side * 0.024, h - 0.063, 0.077],
+            [side * 0.025, 0.91, 0.102],
+            [side * 0.018, 0.801, 0.12],
+            [side * 0.017, 0.738, 0.139],
+          ],
+          0.004,
+          t,
+          10,
+        )
+      }
+    }
   }
   // Neck, shirt collar and a wrapped scarf for one of the attendees.
   taper(body, [0, h + 0.02, -0.034], [0, h + 0.147, -0.089], [0.068, 0.059, 0.052, 0.056], skin, 22)
   loft(
     body,
     [
-      [h + 0.039, 0.083, 0.078, -0.046],
-      [h + 0.051, 0.087, 0.077, -0.044],
-      [h + 0.094, 0.072, 0.069, -0.064],
-      [h + 0.096, 0.069, 0.067, -0.065],
+      [h + 0.035, 0.092, 0.081, -0.046],
+      [h + 0.059, 0.083, 0.076, -0.044],
+      [h + 0.091, 0.076, 0.069, -0.057],
+      [h + 0.094, 0.068, 0.065, -0.057],
     ],
-    yoke,
+    trim,
     20,
   )
   if (id === 2) {
@@ -523,18 +293,20 @@ function clothes(p: T.Group, legs: T.Group, id: number, h: number) {
         [
           [0.068 * side, h + 0.056, -0.068],
           [0.064 * side, h - 0.01, -0.122],
-          [0.034 * side, h - 0.1, -0.144],
-          [0, h - 0.17, -0.131],
+          [0.034 * side, h - 0.1, -0.152],
+          [0, h - 0.17, -0.136],
         ],
         0.005,
         strap,
       )
     }
-    box(body, 0, h - 0.17, -0.132, 0.014, 0.016, 0.006, 0x777a75)
-    box(body, 0, h - 0.212, -0.132, 0.053, 0.073, 0.005, 0xf5f2ea)
-    box(body, 0, h - 0.19, -0.135, 0.027, 0.019, 0.002, 0x94a8ad)
-    for (let j = 0; j < 3; j++) box(body, 0, h - 0.21 - 0.006 * j, -0.135, 0.033, 0.002, 0.002, strap)
-    box(body, 0, h - 0.24, -0.135, 0.053, 0.013, 0.002, strap)
+    const badge = group(body, 0, h - 0.17, -0.136)
+    badge.rotation.x = -0.27
+    box(badge, 0, 0, 0, 0.014, 0.016, 0.006, 0x777a75)
+    box(badge, 0, -0.042, 0, 0.053, 0.073, 0.005, 0xf5f2ea)
+    box(badge, 0, -0.02, -0.003, 0.027, 0.019, 0.002, 0x94a8ad)
+    for (let j = 0; j < 3; j++) box(badge, 0, -0.04 - 0.006 * j, -0.003, 0.033, 0.002, 0.002, strap)
+    box(badge, 0, -0.07, -0.003, 0.053, 0.013, 0.002, strap)
   }
   loft(
     legs,
@@ -548,8 +320,9 @@ function clothes(p: T.Group, legs: T.Group, id: number, h: number) {
   )
   for (const s of [-1, 1]) {
     const hip: Point = [s * 0.082, 0.55, 0.039]
-    const knee: Point = [s * 0.104, 0.499, -0.34]
-    const ankle: Point = [s * 0.126, 0.086, -0.299]
+    const shift = Math.sin(id * 1.26 + 0.25)
+    const knee: Point = [s * (male(id) ? 0.128 : 0.082) + 0.032 * shift, 0.499, -0.34 + 0.03 * s * shift]
+    const ankle: Point = [s * (male(id) ? 0.14 : 0.081) + 0.06 * shift, 0.086, -0.27 - 0.104 * s * shift]
     taper(legs, hip, knee, [0.088, 0.087, 0.085, 0.074, 0.067, 0.066, 0.068], trousers, 16, 0.032)
     oval(legs, knee, [0.066, 0.067, 0.064], trousers)
     taper(
@@ -580,107 +353,309 @@ function clothes(p: T.Group, legs: T.Group, id: number, h: number) {
   }
 }
 
-function arm(p: T.Group, id: number, h: number, s: number, pose: string) {
-  const { shirt, skin } = cast[id]
-  const typing = pose === 'typing'
-  const mouse = typing && s === 1 && (id === 1 || id === 6)
-  const gesture = (pose === 'talking' && s === 1) || (pose === 'listening' && id === 4 && s === -1)
-  const elbow: Point = [s * 0.236, typing ? 0.784 : 0.766, -0.074]
-  const shoulder: Point = [s * (male(id) ? 0.184 : 0.167), h - 0.007, -0.021]
-  const cuff = shade(shirt, 1.1)
-  oval(p, shoulder, [0.063, 0.056, 0.072], shirt, 11)
-  taper(
-    p,
-    shoulder,
-    elbow,
-    [0.068, 0.071, 0.067, 0.062, 0.062, 0.056, 0.058, 0.054, 0.059, 0.057],
-    shirt,
-    14,
-    0.068,
-  )
-  oval(p, elbow, [0.056, 0.054, 0.055], shirt)
-  // Elbow is the pivot so the cuff, wrist and all five digits move together.
-  const lower = group(p, ...elbow)
-  lower.userData.dynamic = true
-  const wrist: Point = [
-    mouse ? 0.248 : s * (typing ? 0.093 : 0.112),
-    gesture ? 0.839 : typing ? 0.806 : 0.786,
-    mouse ? -0.309 : typing ? -0.326 : -0.313,
-  ]
-  const tip = new T.Vector3(...wrist).sub(new T.Vector3(...elbow))
-  const forearm = group(lower)
-  forearm.quaternion.setFromUnitVectors(new T.Vector3(0, 0, -1), tip.clone().normalize())
-  const d = tip.length()
-  function sleeve(from: number, to: number, r: number[], color: number) {
-    taper(forearm, [0, 0, -d * from], [0, 0, -d * to], r, color, 12, 0.035)
-  }
-  const rolled = id === 1 || id === 4 || id === 6
-  if (rolled) {
-    sleeve(0.17, 1.14, [0.045, 0.041, 0.038, 0.034, 0.029, 0.026, 0.025], skin)
-    sleeve(0, 0.43, [0.059, 0.061, 0.056, 0.058, 0.053, 0.057], shirt)
-    sleeve(0.3, 0.46, [0.057, 0.058, 0.055, 0.054], cuff)
-  } else {
-    sleeve(0, 0.91, [0.055, 0.06, 0.058, 0.056, 0.05, 0.047, 0.049, 0.039, 0.042, 0.04], shirt)
-    sleeve(0.76, 0.945, [0.042, 0.041, 0.039], cuff)
-    sleeve(0.92, 1.15, [0.026, 0.025, 0.024], skin)
-    oval(forearm, [s * 0.04, 0, -0.855 * d], [0.002, 0.005, 0.005], 0xd1d1c2)
-  }
-  if (s === -1 && id !== 2) {
-    sleeve(0.945, 1.016, [0.029, 0.03, 0.029], id === 0 ? 0xa98964 : 0x262c2b)
-    const watch = group(forearm, 0, 0.028, -0.98 * d)
-    watch.rotation.x = Math.PI / 2
-    oval(watch, [0, 0, 0], [0.021, 0.021, 0.006], 0xb7ab87)
-    oval(watch, [0, 0, -0.005], [0.018, 0.018, 0.003], 0x161e29)
-  }
-  const hand = group(forearm, 0, 0, -d)
-  hand.rotation.y = mouse ? 0 : -s * (typing ? 0.32 : 0.25)
-  hand.rotation.x = gesture ? 0.05 : typing ? -0.1 : -0.12
-  hand.rotation.z = gesture ? 1.04 * s : 0.08 * s
-  oval(hand, [0, 0, -0.042], [0.039, 0.021, 0.054], skin, 10)
-  oval(hand, [-s * 0.025, -0.005, -0.037], [0.016, 0.016, 0.032], skin)
+const { lerp, clamp, smoothstep } = T.MathUtils
+const down = new T.Vector3(0, -1, 0)
+const forward = new T.Vector3(0, 0, -1)
+type Pose = 'typing' | 'talking' | 'listening'
+function moving(parent: T.Group, ...offset: Point | []) {
+  const node = group(parent, ...offset)
+  node.userData.dynamic = true
+  return node
+}
+
+// Keep still fingers in the palm mesh. One small group articulates
+// the typing fingers or curls the last three to point at the screen.
+function fingers(
+  hand: T.Group,
+  s: number,
+  skin: number,
+  typing: boolean,
+  writing: boolean,
+  leading: boolean,
+) {
+  oval(hand, [0, 0, -0.044], [0.04, 0.019, 0.057], skin, 12)
+  oval(hand, [-s * 0.022, -0.005, -0.044], [0.017, 0.015, 0.039], skin, 8)
+  const still = group(hand, 0, 0, -0.072)
+  const flexor = typing || leading ? moving(hand, 0, 0, -0.072) : still
+  const knuckles = !typing && leading ? moving(flexor, 0, 0, -0.031) : null
   for (let i = 0; i < 4; i++) {
+    const cluster = (typing ? i < 2 : i > 0) ? flexor : still
     const x = s * (i - 1.5) * 0.018
-    const reach = [0.068, 0.077, 0.071, 0.055][i]
-    const knuckle: Point = [x, 0.003, -0.071]
-    const mid: Point = [x * 1.1, 0.004, -0.071 - reach * 0.5]
-    const end: Point = [
-      x * (gesture ? 1.582 : 1.16),
-      gesture ? 0.01 : mouse ? -0.021 : typing ? -0.029 : -0.014,
-      -0.071 - reach,
-    ]
-    taper(hand, knuckle, mid, [0.0097, 0.0088, 0.0087], skin, 8)
-    taper(hand, mid, end, [0.0087, 0.008, 0.0066], skin, 8)
-    oval(hand, mid, [0.0088, 0.0086, 0.0087], skin, 7)
-    oval(hand, end, [0.0065, 0.0064, 0.0063], skin, 7)
+    const length = [0.071, 0.079, 0.073, 0.053][i]
+    const reach = length * (writing ? 0.73 : typing ? 0.89 : 1)
+    const spread = writing ? 0.92 : typing ? 1.21 : 1.34
+    const base: Point = [x, 0, 0.009]
+    const mid: Point = [(x * (spread + 1)) / 2, 0.003 - i * 0.001, -reach * 0.45]
+    const tip: Point = [x * spread, writing ? -0.036 : typing ? -0.029 : -0.014 - i * 0.001, -reach]
+    taper(cluster, base, mid, [0.0099, 0.0092, 0.0085], skin, 8)
+    oval(cluster, mid, [0.0088, 0.0085, 0.0087], skin, 7)
+    const distal = knuckles && i ? knuckles : cluster
+    if (distal === knuckles) {
+      mid[2] += 0.031
+      tip[2] += 0.031
+    }
+    taper(distal, mid, tip, [0.0088, 0.008, 0.0064], skin, 8)
+    oval(distal, tip, [0.0066, 0.0062, 0.0066], skin, 7)
+    oval(
+      distal,
+      [tip[0], tip[1] + 0.005, tip[2] + 0.003],
+      [0.0046, 0.0011, 0.005],
+      shade(skin, 1.24),
+      6,
+    ).rotation.x = -0.45
   }
-  taper(hand, [-s * 0.029, -0.004, -0.035], [-s * 0.048, -0.012, -0.088], [0.014, 0.011, 0.009], skin, 9)
-  oval(hand, [-s * 0.048, -0.012, -0.088], [0.009, 0.008, 0.009], skin, 7)
-  batch(lower)
-  return (phase: number, lean: number, activity: number, speaking: number) => {
-    // Counter the torso's tilt to keep the hands on the keys or tabletop.
-    const beat = Math.max(0, Math.sin(phase * (s > 0 ? 18.3 : 13.4) + id))
-    const sweep = Math.sin(phase * 3.7 + s)
-    const lift = mouse
-      ? 0
-      : typing
-        ? 0.038 * beat * activity
-        : gesture
-          ? -0.13 + speaking * (0.67 + 0.13 * sweep)
-          : 0.012 + 0.012 * sweep
-    lower.rotation.x = lift - lean * 1.25
-    lower.rotation.y = mouse
-      ? 0.075 * Math.sin(phase * 2.4) * activity
-      : gesture
-        ? s * speaking * 0.28 * Math.sin(phase * 2.1)
-        : 0.04 * Math.sin(phase * 1.8 + s) * (activity + 0.15)
-    lower.rotation.z = gesture ? s * speaking * (0.23 + sweep * 0.1) : 0
+  const thumb: Point = [s * (writing ? -0.038 : -0.051), -0.012, -0.09]
+  taper(hand, [-s * 0.026, -0.005, -0.041], thumb, [0.015, 0.012, 0.0094], skin, 9)
+  oval(hand, thumb, [0.009, 0.009, 0.009], skin, 7)
+  if (writing) {
+    // Tip reaches the notebook while its owner is taking minutes.
+    taper(hand, [-0.038, -0.042, -0.145], [-0.032, 0.051, -0.031], [0.001, 0.004, 0.004], 0x1d303c, 7)
+    taper(hand, [-0.033, 0.035, -0.051], [-0.032, 0.051, -0.031], [0.0045, 0.0045], 0xcbaf7e, 7)
+  }
+  if (knuckles) batch(knuckles)
+  if (flexor !== still) batch(flexor)
+  batch(hand)
+  return (curl: number, tap: number) => {
+    if (flexor !== still) flexor.rotation.x = -curl - tap * 0.14
+    if (knuckles) knuckles.rotation.x = -1.26 * curl
   }
 }
 
-// Continuous ease between attention cues, in seconds.
+function sleeves(
+  upper: T.Group,
+  lower: T.Group,
+  id: number,
+  s: number,
+  a: number,
+  d: number,
+  typing: boolean,
+) {
+  const { shirt, skin } = palette(id, typing)
+  const cuff = shade(shirt, 1.17)
+  // A single shaped sleeve runs from the curved shoulder to the elbow.
+  // Compression folds cluster near the elbow and underarm.
+  loft(
+    upper,
+    [
+      [-a - 0.039, 0.017, 0.02],
+      [-a - 0.028, 0.045, 0.041],
+      [-a, 0.056, 0.055],
+      [-a + 0.016, 0.058, 0.059],
+      [-a + 0.024, 0.053, 0.054],
+      [-a + 0.035, 0.059, 0.06],
+      [-a + 0.048, 0.055, 0.054],
+      [-a + 0.076, 0.059, 0.057],
+      [-0.116, 0.062, 0.063],
+      [-0.078, 0.068, 0.071],
+      [-0.042, 0.071, 0.074],
+      [-0.009, 0.067, 0.074],
+      [0.015, 0.056, 0.069, 0, -s * 0.01],
+      [0.034, 0.039, 0.053, 0, -s * 0.023],
+      [0.046, 0.017, 0.021, 0, -s * 0.033],
+    ],
+    shirt,
+    16,
+    0.044,
+  )
+  function sleeve(start: number, end: number, radii: number[], color: number, fold = 0.035) {
+    taper(lower, [0, 0, -d * start], [0, 0, -d * end], radii, color, 14, fold)
+  }
+  if ((id === 1 && !typing) || id === 4 || id === 6) {
+    sleeve(0.22, 1.065, [0.045, 0.041, 0.039, 0.034, 0.028, 0.026, 0.025], skin, 0)
+    sleeve(0, 0.39, [0.056, 0.061, 0.058, 0.056, 0.054, 0.058], shirt)
+    sleeve(0.22, 0.43, [0.059, 0.06, 0.054, 0.055], cuff)
+    sleeve(0.34, 0.4, [0.057, 0.057], shade(cuff, 0.95))
+  } else {
+    sleeve(0, 0.805, [0.055, 0.06, 0.058, 0.055, 0.049, 0.048, 0.046, 0.043, 0.039], shirt)
+    sleeve(0.76, 0.933, [0.044, 0.042, 0.039], id === 3 ? 0xe5e2d9 : cuff, 0.012)
+    sleeve(0.91, 1.08, [0.027, 0.025, 0.024], skin, 0)
+    oval(lower, [s * 0.039, 0, -d * 0.852], [0.003, 0.005, 0.005], 0xd1d1c2)
+  }
+  if (s === -1 && id !== 2) {
+    sleeve(0.942, 1.018, [0.029, 0.03, 0.029], id === 0 ? 0xa98964 : 0x262c2b)
+    oval(lower, [0, 0.028, -0.98 * d], [0.021, 0.006, 0.021], 0xb7ab87)
+    oval(lower, [0, 0.034, -0.98 * d], [0.018, 0.003, 0.018], 0x161e29)
+  }
+  batch(upper)
+  batch(lower)
+}
+
 function cue(t: number, start: number, end: number, fade = 0.42) {
-  const f = Math.max(0, Math.min(1, (t - start) / fade, (end - t) / fade))
-  return f * f * (3 - 2 * f)
+  return smoothstep(t, start, start + fade) * (1 - smoothstep(t, end - fade, end))
+}
+function beat(t: number, at: number, span = 0.49) {
+  const x = (t - at) / span
+  return Math.abs(x) < 1 ? (1 - x * x) ** 3 : 0
+}
+
+type Motion = {
+  t: number
+  cycle: number
+  speech: number
+  gesture: number
+  emphasis: number
+  reading: number
+  notes: number
+  handoff: number
+  phone: number
+}
+function arm(
+  parent: T.Group,
+  hinge: T.Group,
+  head: T.Group,
+  id: number,
+  h: number,
+  s: number,
+  pose: Pose,
+) {
+  const typing = pose === 'typing'
+  const writing = !typing && id === 1 && s === 1
+  const leading = (id === 4 || id === 1 ? s < 0 : s > 0) && !writing
+  const a = male(id) ? 0.289 : 0.272,
+    b = male(id) ? 0.255 : 0.243
+  const upper = moving(parent),
+    lower = moving(parent),
+    hand = moving(parent)
+  sleeves(upper, lower, id, s, a, b, typing)
+  const flex = fingers(hand, s, palette(id, typing).skin, typing, writing, leading)
+  const shoulder = new T.Vector3(s * 0.174 * breadth[id], h - 0.007, -0.022).sub(hinge.position)
+  const reach = new T.Vector3()
+  const pole = new T.Vector3()
+  const touch = new T.Vector3()
+  const lateral = new T.Vector3()
+  return (motion: Motion) => {
+    const { t, cycle, gesture, emphasis, reading, notes, handoff, phone } = motion
+    const wrist = hand.position
+    const start = upper.position
+    const elbow = lower.position
+    start.copy(shoulder).applyQuaternion(hinge.quaternion).add(hinge.position)
+    let curl = 0,
+      strike = 0
+    if (typing) {
+      const shift = s > 0 ? handoff : 0
+      const calc = id === 5
+      const call = s > 0 ? phone : 0
+      const work = (1 - reading) * (1 - shift) * (1 - call)
+      // Several keystrokes between thoughts. Fingers alternate on the keys
+      // and both palms settle when reading a screen or using the mouse.
+      const step = (t * (s > 0 ? 2.8 : 3.14) + 0.19 * Math.sin(t * 4.3 + s)) % 1
+      strike = work * beat(step, 0.42, 0.39)
+      const arc = 4 * shift * (1 - shift)
+      wrist.set(
+        lerp(s * 0.086 + 0.013 * work * Math.sin(t * 3.7 + s), calc ? 0.5 : 0.249, shift),
+        0.801 + 0.003 * work - 0.003 * strike + 0.044 * arc,
+        lerp(-0.282 + 0.01 * work * Math.sin(t * 2.7 + s), calc ? -0.326 : -0.304, shift),
+      )
+      hand.rotation.set(
+        -0.014 - 0.01 * strike,
+        lerp(s * 0.132, calc ? -0.65 : 0, shift),
+        s * 0.034,
+        'YXZ',
+      )
+      if (calc && shift > 0.8) {
+        const key = smoothstep(shift, 0.8, 1)
+        strike = key * beat((t * 2.67) % 1, 0.45, 0.44)
+        wrist.y += 0.005 * key - 0.008 * strike
+        wrist.z += 0.013 * key * Math.sin(t * 3.2)
+      }
+      if (call) {
+        // The right hand travels over the mouse to the headset. The target
+        // follows the ear even while the coordinator nods at the caller.
+        touch
+          .set(0.119, -0.019, 0.008)
+          .applyQuaternion(head.quaternion)
+          .add(head.position)
+          .sub(hinge.position)
+          .applyQuaternion(hinge.quaternion)
+          .add(hinge.position)
+        touch.addScaledVector(forward, 0.015)
+        touch.y -= 0.111
+        touch.x += 0.027
+        wrist.lerp(touch, call)
+        wrist.x += 0.056 * 4 * call * (1 - call)
+        hand.rotation.set(
+          lerp(hand.rotation.x, 1.94, call),
+          lerp(hand.rotation.y, 0, call),
+          lerp(hand.rotation.z, 0.25, call),
+          'ZXY',
+        )
+        curl = 0.15 * call
+      }
+    } else if (writing) {
+      const scribble = notes * Math.sin(t * 22)
+      wrist.set(
+        0.05 + 0.035 * notes * Math.sin(t * 1.53) + 0.003 * scribble,
+        0.803 - 0.009 * notes + 0.003 * scribble,
+        -0.358 - 0.008 * notes * Math.sin(t * 5.4),
+      )
+      hand.rotation.set(0.035 * (1 - notes), 0.037, 0.04, 'YXZ')
+    } else {
+      const lift = leading ? gesture : 0.2 * emphasis
+      const point = id === 3 && leading ? cue(cycle, 1.05, 3.44, 0.66) : 0
+      const sweep = lift * Math.sin(3.17 * cycle + s)
+      wrist.set(
+        s * (0.132 + 0.047 * lift + 0.14 * point * lift + 0.032 * sweep),
+        0.78 + (0.146 + 0.07 * emphasis + 0.082 * point) * lift,
+        -0.334 + lift * (-0.048 + 0.038 * sweep),
+      )
+      hand.rotation.set(
+        -0.056 + lift * (0.55 + 0.21 * emphasis + 0.27 * point),
+        s * (0.17 - 0.39 * lift - 0.31 * point),
+        s * (0.11 - lift * (1.48 + 0.39 * sweep)),
+        'YXZ',
+      )
+      curl = 0.046 + lift * (0.21 - 0.15 * emphasis + 0.72 * point)
+    }
+    flex(curl, strike)
+    // Two-bone inverse kinematics. Keep the wrist in desk coordinates while
+    // the shoulder follows the spine. The elbow is free to turn outwards.
+    reach.subVectors(wrist, start)
+    const distance = reach.length()
+    reach.divideScalar(distance)
+    const alongside = (a * a - b * b + distance * distance) / (2 * distance)
+    const height = Math.sqrt(Math.max(0, a * a - alongside * alongside))
+    const ear = s > 0 ? phone : 0
+    pole.set(s * (0.415 + 0.36 * ear), -1, 0.39 - 1.69 * ear)
+    pole.addScaledVector(reach, -pole.dot(reach)).normalize()
+    // Rest forearms on the meeting table by swinging each elbow out
+    // on its bend circle without shortening the upper arm or forearm.
+    if (!typing && start.y + alongside * reach.y + pole.y * height < 0.796) {
+      const y = (0.796 - start.y - alongside * reach.y) / height
+      const sine = clamp(y / Math.sqrt(1 - reach.y * reach.y), -1, 1)
+      lateral.set(-reach.z, 0, reach.x).normalize()
+      pole.copy(up).addScaledVector(reach, -reach.y).normalize().multiplyScalar(sine)
+      pole.addScaledVector(lateral, s * Math.sqrt(1 - sine * sine))
+    }
+    elbow.copy(start).addScaledVector(reach, alongside).addScaledVector(pole, height)
+    upper.quaternion.setFromUnitVectors(down, reach.subVectors(elbow, start).normalize())
+    lower.quaternion.setFromUnitVectors(forward, reach.subVectors(wrist, elbow).normalize())
+    lower.rotateZ(hand.rotation.z * 0.55)
+  }
+}
+// Local seconds in the discussion, speaker and the stressed words in each
+// phrase. Heads turn towards the next person before the arms follow.
+const discussion = [
+  { id: 3, start: 0.08, end: 4.8, accents: [1.34, 2.91, 3.72] },
+  { id: 4, start: 5.12, end: 8.57, accents: [6.04, 6.56, 8.01] },
+  { id: 1, start: 9.19, end: 10.81, accents: [9.93] },
+  { id: 3, start: 11.12, end: 14.36, accents: [11.76, 13.59] },
+  { id: 2, start: 14.64, end: 18.45, accents: [15.67, 16.84, 17.49] },
+  { id: 4, start: 19.25, end: 21.95, accents: [19.93, 20.54] },
+]
+
+// The note-taker writes during two exchanges. Others glance down
+// briefly while listening, at different points in the discussion.
+function glance(id: number, t: number) {
+  switch (id) {
+    case 1:
+      return cue(t, 2.84, 7.23) + cue(t, 15.6, 20.82)
+    case 2:
+      return cue(t, 6.94, 8.31)
+    case 3:
+      return cue(t, 17.24, 19.43)
+    default:
+      return cue(t, 9.16, 10.57)
+  }
 }
 
 export function staff(
@@ -689,58 +664,127 @@ export function staff(
   z: number,
   yaw: number,
   variant: number,
-  pose: 'typing' | 'talking' | 'listening' = 'typing',
+  pose: Pose = 'typing',
 ) {
   const p = group(parent, x, 0, z)
   p.rotation.y = yaw
-  const h = male(variant) ? 1.047 : 1.008
-  const hinge = group(p, 0, 0.57, 0.04)
-  hinge.userData.dynamic = true
+  const typing = pose === 'typing'
+  const h = [1.007, 1.038, 0.986, 1.061, 1.012, 1.023, 1.036][variant]
+  const hinge = moving(p, 0, 0.57, 0.04)
   const torso = group(hinge, 0, -0.57, -0.04)
-  clothes(torso, p, variant, h)
-  const left = arm(torso, variant, h, -1, pose),
-    right = arm(torso, variant, h, 1, pose)
-  const head = group(torso, 0, h + 0.195, -0.099)
-  head.userData.dynamic = true
-  const { eyes, lips } = face(head, variant)
+  clothes(torso, p, variant, h, typing)
+  const head = moving(torso, 0, h + 0.195, -0.099)
+  const { skin, hair } = palette(variant, typing)
+  const { eyes, lips } = portrait(head, variant, skin, hair, 'desk')
+  const left = arm(p, hinge, head, variant, h, -1, pose)
+  const right = arm(p, hinge, head, variant, h, 1, pose)
   batch(head)
   batch(hinge)
-  const typing = pose === 'typing'
   const phase = Math.abs(x * 2 + z * 3)
+  const motion: Motion = {
+    t: 0,
+    cycle: 0,
+    speech: 0,
+    gesture: 0,
+    emphasis: 0,
+    reading: 0,
+    notes: 0,
+    handoff: 0,
+    phone: 0,
+  }
+  const direction = (dx: number, dz: number) => {
+    const angle = Math.atan2(x - dx, z - dz) - yaw
+    return clamp(Math.atan2(Math.sin(angle), Math.cos(angle)), -1.18, 1.18)
+  }
+  const board = direction(0, -5.57)
+  const partner = direction(-x, z)
+  const gaze = discussion.map((turn) => ({
+    ...turn,
+    angle:
+      turn.id === variant
+        ? partner
+        : direction(turn.id === 2 || turn.id === 3 ? 1 : -1, turn.id <= 2 ? -2.35 : -3.55),
+  }))
   const update = (time: number) => {
-    const clock = time + phase
-    const action = clock % (6.1 + 0.12 * variant)
-    const activity = typing ? 1 - cue(action, 3.28, 5.62) : 0.4
-    const glance = cue(action, 1.4, 2.29, 0.28)
-    // A colleague responds to the presenter. The other attendees follow the
-    // discussion, nod, and turn towards the wall display together.
-    const cycle = time % 12.4
-    const answer = cue(cycle, 4.25, 6.9)
-    const speaking =
-      pose === 'talking'
-        ? cue(cycle, 0.17, 3.7) + cue(cycle, 8.05, 10.35)
-        : !typing && variant === 4
-          ? answer
-          : 0
-    const focus = cue(cycle, 7 + 0.13 * variant, 11.9, 0.75)
-    const nod = cue(cycle, 3 + 0.19 * variant, 4.55 + 0.19 * variant) * Math.sin(clock * 8.7)
-    const lean = 0.014 * Math.sin(clock * 1.28) - (typing ? (1 - activity) * 0.06 : speaking * 0.079)
-    hinge.rotation.x = lean
-    left(clock, lean, activity, speaking)
-    right(clock, lean, activity, speaking)
-    const across = (yaw > 0 ? 1 : -1) * 0.25
-    const towardsBoard = -Math.sign(yaw) * 0.78
-    // Orient desk staff to their offset monitors and a nearby notebook.
-    head.rotation.y = typing
-      ? Math.sign(x) * (0.16 + 0.22 * cue(action, 4.3, 5.55)) + 0.04 * Math.sin(clock * 1.8)
-      : T.MathUtils.lerp(across + 0.26 * Math.sin(clock * 0.84), towardsBoard, focus)
-    head.rotation.x =
-      (typing
-        ? -0.108 - 0.26 * glance
-        : -0.042 + 0.13 * focus + 0.082 * nod + 0.05 * speaking * Math.sin(clock * 4.2)) - lean
-    head.rotation.z = 0.04 * Math.cos(clock * 0.88)
-    eyes.scale.y = 1 - 0.94 * cue(clock % (3.19 + 0.21 * variant), 0, 0.18, 0.087)
-    if (lips.userData.dynamic) lips.scale.y = 1 + 1.05 * speaking * (1 + Math.sin(phase + time * 21))
+    const t = time + phase
+    motion.t = t
+    // Each worker has a different rhythm and can stop, read and respond.
+    const cycle = (motion.cycle = time % 23)
+    const inhale = Math.sin(t * (1.41 + 0.042 * variant) + 0.14 * Math.sin(t))
+    let turn = 0,
+      tilt = 0,
+      lean = 0,
+      swivel = 0,
+      roll = 0,
+      nod = 0
+    if (typing) {
+      const u = t % (14.8 + 0.45 * variant)
+      const mouse = (motion.handoff = cue(u, 2.47, 6.13, 0.62) + cue(u, 10.17, 13.88, 0.55))
+      const phone = (motion.phone = variant === 6 ? cue(u, 7.1, 10.2, 0.59) : 0)
+      const read = (motion.reading = cue(u, 1.89, 3.9) + cue(u, 5.15, 7.13) + cue(u, 11.41, 13.83))
+      motion.speech = cue(u, 7.75, 8.66) * phone + cue(u, 9.02, 9.8, 0.23) * phone
+      const keys = cue(u, 0.62, 1.61, 0.25) + cue(u, 8.62, 9.69, 0.24) * (1 - phone)
+      const notes = variant === 5 ? mouse : cue(u, 4.52, 5.85, 0.3)
+      const side = variant === 5 ? -1 : Math.sign(x)
+      turn =
+        Math.sign(x) * 0.172 + 0.046 * Math.sin(t * 2.61) + side * (variant === 5 ? 0.77 : 0.51) * notes
+      tilt = -0.077 - 0.32 * keys - 0.41 * notes + 0.048 * read
+      nod = phone * (beat(u, 8.7, 0.31) + beat(u, 9.15, 0.24))
+      lean = -0.05 - 0.045 * keys - 0.073 * notes + 0.089 * read
+      swivel = 0.34 * turn
+      roll = side * 0.049 * notes
+    } else {
+      const delay = 0.078 * variant
+      const focus =
+        cue(cycle, 1.48 + delay, 4.82 + delay, 0.48) + cue(cycle, 11.92 + delay, 14.43 + delay, 0.49)
+      const notes = (motion.notes = glance(variant, cycle))
+      let look = partner
+      motion.gesture = motion.speech = motion.emphasis = 0
+      for (const { id, start, end, angle, accents } of gaze) {
+        if (id === variant) {
+          motion.speech += cue(cycle, start, end, 0.17)
+          motion.gesture += cue(cycle, Math.max(0, start - 0.13), end + 0.18, 0.68)
+          for (const at of accents) motion.emphasis += beat(cycle, at, 0.36)
+        }
+        look = lerp(look, angle, cue(cycle, Math.max(0, start - 0.29 + delay), end + 0.36 + delay, 0.46))
+      }
+      turn = lerp(lerp(look, board, focus), 0.045, notes)
+      tilt = -0.04 + 0.205 * focus - 0.47 * notes
+      const reaction = [0, 6.28, 4.32, 7.63, 13.95][variant]
+      nod =
+        beat(cycle, reaction, 0.31) +
+        0.68 * beat(cycle, reaction + 0.53, 0.28) +
+        (variant === 1 || variant === 4 ? 0.65 * beat(cycle, 17.55 + 3 * delay, 0.4) : 0)
+      lean = -0.018 - 0.088 * motion.gesture - 0.095 * notes + 0.039 * focus
+      swivel = turn * 0.29
+      roll = (variant % 2 === 0 ? 1 : -1) * (0.019 + 0.047 * motion.gesture)
+    }
+    const stress = motion.emphasis
+    hinge.rotation.set(
+      lean + 0.007 * inhale - 0.014 * stress,
+      swivel,
+      roll + 0.009 * Math.sin(0.77 * t),
+      'YXZ',
+    )
+    head.rotation.set(
+      tilt - lean - 0.117 * nod - 0.047 * stress + 0.012 * Math.sin(t * 2.27),
+      turn - swivel,
+      0.025 * Math.cos(t * 0.96) - roll * 0.52,
+      'YXZ',
+    )
+    left(motion)
+    right(motion)
+    // Uneven pauses, including the occasional double blink.
+    const blink = t % (8.81 + variant * 0.273)
+    eyes.scale.y =
+      1 -
+      0.958 *
+        (beat(blink, 1.53, 0.105) +
+          beat(blink, 4.87, 0.097) +
+          beat(blink, 8.23, 0.11) +
+          (variant % 2 === 1 ? beat(blink, 5.18, 0.089) : 0))
+    const vowel = 0.47 + 0.31 * Math.sin(t * 23 + 0.96 * Math.sin(t * 5.3)) + 0.22 * Math.sin(t * 11)
+    lips.scale.y = 1 + motion.speech * (0.065 + 0.535 * clamp(vowel, 0, 1))
   }
   update(0)
   return update

@@ -1,4 +1,5 @@
-import { ArrowDown, ArrowLeft, ArrowUp, Map as MapIcon, Monitor, X } from 'lucide'
+import { gestures, magnify } from './flight-gestures.ts'
+import { Film, Map as MapIcon, Monitor, X } from 'lucide'
 import { icon } from './screens.ts'
 import { rooms, roomNames } from './sales.ts'
 import type { Room } from './sales.ts'
@@ -29,30 +30,18 @@ export function flightControls(
     p = visitor.pose
   const stage = get('office-stage'),
     frame = get('room-frame'),
-    stick = get('stick'),
-    knob = stick.querySelector('i')!
+    input = gestures(p)
   const button = get('office-map'),
     plan = get('floor-plan'),
     inspect = get('inspect')
-  get('office-exit').innerHTML = icon(ArrowLeft, 17) + 'Story'
+  get('office-exit').innerHTML = icon(Film, 17) + 'Story'
   get('office-exit').onclick = exit
   const keys = new Set<string>()
-  let right = 0,
-    forward = 0,
-    vertical = 0,
-    stickId = -1,
-    dragId = -1
-  let x = 0,
-    y = 0,
-    moved = false
-  let lifted = 0
   let last: Display | undefined
   function stop() {
     visitor.cancel()
     keys.clear()
-    right = forward = vertical = 0
-    dragId = stickId = -1
-    knob.style.translate = '0 0'
+    input.clear()
     frame.classList.remove('dragging')
   }
   function showPlan(open: boolean) {
@@ -95,119 +84,77 @@ export function flightControls(
     }
     get('map-office').append(b)
   }
-  function updateStick(e: PointerEvent) {
-    const rect = stick.getBoundingClientRect()
-    const dx = e.clientX - rect.left - rect.width / 2,
-      dy = e.clientY - rect.top - rect.height / 2
-    const r = rect.width * 0.31
-    const length = Math.max(r, Math.hypot(dx, dy))
-    right = dx / length
-    forward = -dy / length
-    knob.style.translate = right * r + 'px ' + -forward * r + 'px'
-  }
-  stick.onpointerdown = (e) => {
-    e.preventDefault()
-    closeMap()
-    visitor.cancel()
-    stick.setPointerCapture(e.pointerId)
-    stickId = e.pointerId
-    updateStick(e)
-  }
-  stick.onpointermove = (e) => {
-    if (stickId === e.pointerId) updateStick(e)
-  }
-  stick.onlostpointercapture = (e) => {
-    if (stickId !== e.pointerId) return
-    right = forward = 0
-    stickId = -1
-    knob.style.translate = '0 0'
-  }
-  for (const sign of [1, -1]) {
-    const el = get(sign === 1 ? 'ascend' : 'descend')
-    el.innerHTML = icon(sign === 1 ? ArrowUp : ArrowDown)
-    el.onpointerdown = (e) => {
-      closeMap()
-      visitor.cancel()
-      el.setPointerCapture(e.pointerId)
-      vertical = sign
-      lifted = 0
-    }
-    el.onpointerup = () => {
-      if (vertical === sign && lifted < 0.105) visitor.tick(0.105 - lifted, 0, 0, 0, 0, sign)
-      vertical = 0
-    }
-    el.onlostpointercapture = () => {
-      vertical = 0
-    }
-    el.onclick = (e) => {
-      if (!e.detail) visitor.tick(0.22, 0, 0, 0, 0, sign)
-    }
+  function location(e: PointerEvent | WheelEvent) {
+    const r = frame.getBoundingClientRect()
+    return { x: e.clientX - r.left, y: e.clientY - r.top, width: r.width, height: r.height }
   }
   function ray(e: PointerEvent, hover = false) {
-    const rect = frame.getBoundingClientRect()
-    return scene.target(
-      ((e.clientX - rect.left) / rect.width) * 2 - 1,
-      1 - ((e.clientY - rect.top) / rect.height) * 2,
-      hover,
-    )
+    const { x, y, width, height } = location(e)
+    return scene.target((2 * x) / width - 1, 1 - (2 * y) / height, hover)
   }
   function open(name: Display) {
     stop()
     peek(name)
   }
+
+  // The entire scene is one touch surface. A pinch can start mid-drag, and
+  // either finger can continue steering without a jump or a stray click.
   frame.onpointerdown = (e) => {
-    if (e.button !== 0 || dragId !== -1 || closeMap()) return
+    if (e.button !== 0 || closeMap() || !scene.ready()) return
     frame.focus({ preventScroll: true })
     frame.setPointerCapture(e.pointerId)
     visitor.cancel()
-    dragId = e.pointerId
-    x = e.clientX
-    y = e.clientY
-    moved = false
+    const at = location(e)
+    input.down(e.pointerId, at, at, e.pointerType === 'mouse', e.shiftKey)
   }
   frame.onpointermove = (e) => {
-    if (dragId !== e.pointerId) {
-      if (e.pointerType === 'mouse') frame.classList.toggle('screen-hover', !!ray(e, true)?.room)
+    if (!input.has(e.pointerId)) {
+      if (!input.active() && e.pointerType === 'mouse')
+        frame.classList.toggle('screen-hover', !!ray(e, true)?.room)
       return
     }
-    const dx = e.clientX - x,
-      dy = e.clientY - y
-    if (!moved && Math.hypot(dx, dy) < 5) return
-    moved = true
-    frame.classList.add('dragging')
-    const radians = 2.15 / Math.min(frame.clientWidth, Math.max(480, frame.clientHeight))
-    p.yaw -= dx * radians
-    p.pitch = clamp(p.pitch + dy * radians, -1.47, 1.22)
-    x = e.clientX
-    y = e.clientY
+    if (input.move(e.pointerId, location(e))) frame.classList.add('dragging')
   }
   frame.onpointerup = (e) => {
-    if (e.pointerId !== dragId || moved) return
+    const at = location(e)
+    const tap = input.up(e.pointerId, at)
+    if (!input.active()) frame.classList.remove('dragging')
+    if (!tap) return
     const hit = ray(e)
     if (hit?.room) {
       open(hit.room)
       return
     }
     if (!hit?.point) return
-    const { x, z } = hit.point
-    if (p.y > 5.5) {
-      // Descend to the chosen point, preserving the direction of travel.
-      visitor.flyTo({ x, z, y: 1.57, yaw: p.yaw, pitch: -0.14 })
-    } else visitor.walkTo({ x, z })
-  }
-  frame.onlostpointercapture = (e) => {
-    if (dragId === e.pointerId) {
-      dragId = -1
-      frame.classList.remove('dragging')
+    if (!reduced) {
+      const pulse = get('tap-pulse')
+      pulse.style.left = at.x + 'px'
+      pulse.style.top = at.y + 'px'
+      pulse.animate(
+        [
+          { transform: 'scale(.45)', opacity: 1 },
+          { transform: 'scale(1.25)', opacity: 0 },
+        ],
+        { duration: 410, easing: 'ease-out' },
+      )
     }
+    visitor.travel(hit.point)
   }
+  function release(e: PointerEvent) {
+    input.up(e.pointerId)
+    if (!input.active()) frame.classList.remove('dragging')
+  }
+  frame.onpointercancel = frame.onlostpointercapture = release
+  frame.oncontextmenu = (e) => e.preventDefault()
   frame.addEventListener(
     'wheel',
     (e) => {
-      if (e.ctrlKey || e.metaKey || document.body.classList.contains('embed')) return
+      if (e.metaKey || e.ctrlKey || document.body.classList.contains('embed') || input.active()) return
       e.preventDefault()
-      const step = clamp(-e.deltaY * 0.007, -2.3, 2.3)
-      visitor.tick(0.16, 0, step, 0, 0, e.shiftKey ? step : step * Math.sin(p.pitch))
+      visitor.cancel()
+      const at = location(e)
+      const pixels = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? at.height : 1)
+      magnify(p, { ...p }, at, at, at, Math.exp(clamp(-pixels * 0.002, -0.35, 0.35)))
     },
     { passive: false },
   )
@@ -235,6 +182,19 @@ export function flightControls(
       closeMap()
       keys.add(e.code)
     }
+    if (['Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract', 'Digit0'].includes(e.code)) {
+      e.preventDefault()
+      visitor.cancel()
+      const frameSize = { width: frame.clientWidth, height: frame.clientHeight }
+      const center = { x: frameSize.width / 2, y: frameSize.height / 2 }
+      const ratio =
+        e.code === 'Digit0'
+          ? 1 / (p.zoom ?? 1)
+          : e.code === 'Minus' || e.code === 'NumpadSubtract'
+            ? 1 / 1.2
+            : 1.2
+      magnify(p, { ...p }, frameSize, center, center, ratio)
+    }
     if (e.repeat) return
     if (e.code === 'KeyM') showPlan(plan.hidden)
     if (e.code === 'Home') {
@@ -251,14 +211,13 @@ export function flightControls(
   const held = (...codes: string[]) => (codes.some((c) => keys.has(c)) ? 1 : 0)
   function tick(dt: number) {
     if (scene.ready()) {
-      if (vertical) lifted += dt
       visitor.tick(
         dt,
-        right + held('KeyD') - held('KeyA'),
-        forward + held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown'),
+        held('KeyD') - held('KeyA'),
+        held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown'),
         held('ArrowRight') - held('ArrowLeft'),
         0,
-        vertical + held('KeyE', 'PageUp') - held('KeyQ', 'PageDown'),
+        held('KeyE', 'PageUp') - held('KeyQ', 'PageDown'),
         !!held('ShiftLeft', 'ShiftRight'),
       )
     }

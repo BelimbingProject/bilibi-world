@@ -2,7 +2,7 @@ import { officeViews } from './office-views.ts'
 import type { Room } from './sales.ts'
 
 export type Point = { x: number; z: number }
-export type Pose = Point & { y: number; yaw: number; pitch: number; fov?: number }
+export type Pose = Point & { y: number; yaw: number; pitch: number; fov?: number; zoom?: number }
 export const entrance: Pose = { x: 0, y: 1.57, z: 8.22, yaw: 0, pitch: -0.138 }
 export function atDesk(name: Room): Pose {
   const {
@@ -144,7 +144,9 @@ export function walker(reduced: boolean) {
   }
   function reset(start: Pose = entrance) {
     cancel()
-    Object.assign(pose, { fov: undefined }, start)
+    delete pose.fov
+    delete pose.zoom
+    Object.assign(pose, start)
   }
   function flyTo(target: Pose, approach = false) {
     cancel()
@@ -171,7 +173,7 @@ export function walker(reduced: boolean) {
       elapsed += dt
       const t = Math.min(1, elapsed / seconds)
       if (t >= 1) {
-        Object.assign(pose, { fov: undefined }, target)
+        reset(target)
         return true
       }
       let i = 0
@@ -197,17 +199,42 @@ export function walker(reduced: boolean) {
       const turn = b.yaw - a.yaw
       pose.yaw = a.yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * (3 * k2 - 2 * k3)
       if (start.fov !== undefined) pose.fov = start.fov * (1 - t) ** 3
+      if (start.zoom !== undefined) pose.zoom = 1 + (start.zoom - 1) * (1 - t) ** 3
       return false
+    }
+  }
+  // A direct tap is independent of the directory's walk through the aisles.
+  // Keep the lens, height and heading, even when crossing the building shell.
+  function travel(target: Point & { pitch?: number }) {
+    cancel()
+    const from = { x: pose.x, z: pose.z, pitch: pose.pitch }
+    const seconds = clamp(0.18 + Math.sqrt(distance(from, target)) * 0.19, 0.22, 1.24)
+    if (reduced) {
+      pose.x = target.x
+      pose.z = target.z
+      pose.pitch = target.pitch ?? from.pitch
+      return
+    }
+    let elapsed = 0
+    flight = (dt) => {
+      elapsed += dt
+      const t = Math.min(elapsed / seconds, 1)
+      // Start promptly and ease into the destination without a hard stop.
+      const f = t * (1 + t * (1 - t))
+      pose.x = from.x + (target.x - from.x) * f
+      pose.z = from.z + (target.z - from.z) * f
+      pose.pitch = from.pitch + ((target.pitch ?? from.pitch) - from.pitch) * f
+      return t >= 1
     }
   }
   function walkTo(target: Point, face?: Pose) {
     cancel()
-    // Tap routes use the aisles. Steering always has full freedom, even
+    // Directory routes use the aisles. Steering always has full freedom, even
     // through a wall, a window or the roof.
     if (pose.y < 2.85 && walkable(pose.x, pose.z) && walkable(target.x, target.z)) {
       path = routeTo(pose, target)
       direction = face
-      if (reduced) reset({ ...pose, ...target, ...face })
+      if (reduced) reset(face ?? { ...pose, ...target })
     } else flyTo(face ?? { ...pose, ...target })
   }
   function tick(dt: number, right = 0, forward = 0, turn = 0, tilt = 0, lift = 0, boost = false) {
@@ -247,14 +274,23 @@ export function walker(reduced: boolean) {
       pose.yaw += clamp(angle * ease, -dt * 2.45, dt * 2.45)
       pose.pitch += (direction.pitch - pose.pitch) * ease
       pose.y += (direction.y - pose.y) * ease
-      if (!path.length && Math.abs(angle) + Math.abs(pose.pitch - direction.pitch) < 0.002) {
-        Object.assign(pose, direction)
-        cancel()
+      if (pose.zoom !== undefined) pose.zoom += ((direction.zoom ?? 1) - pose.zoom) * ease
+      if (pose.fov !== undefined) pose.fov += ((direction.fov ?? 0) - pose.fov) * ease
+      if (
+        !path.length &&
+        Math.abs(angle) +
+          Math.abs(pose.pitch - direction.pitch) +
+          Math.abs((pose.zoom ?? 1) - (direction.zoom ?? 1)) +
+          Math.abs((pose.fov ?? 0) - (direction.fov ?? 0)) <
+          0.002
+      ) {
+        reset(direction)
       }
     }
   }
   return {
     pose,
+    travel,
     walkTo,
     flyTo,
     tick,

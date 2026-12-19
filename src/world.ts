@@ -4,6 +4,7 @@ import { route } from './story.ts'
 import { box, cyl, group, rod } from './kit.ts'
 import { office, shop, warehouse } from './buildings.ts'
 import { orchard, tree, worker, bush } from './flora.ts'
+import { barista } from './places.ts'
 import { factory } from './factory.ts'
 import { car, van } from './vehicles.ts'
 
@@ -144,10 +145,12 @@ export function buildWorld(root: THREE.Group, flight = false) {
   const foreground = group(root, 0, 0, 3)
   const lot = group(foreground, 0, 0, -3)
   parking(lot)
-  orchard(group(root, -8.24, 0, -5.75))
+  const grade = orchard(group(root, -8.24, 0, -5.75), flight)
   const animate = factory(group(root, 0, 0, -4.4))
   warehouse(group(root, 6.2, 0, -4.4), flight)
-  shop(group(root, -5.55, 0, 4.67), flight)
+  const cafe = group(root, -5.55, 0, 4.67)
+  shop(cafe, flight)
+  const serve = flight ? barista(cafe) : undefined
   office(group(root, 5.6, 0, 4.67), flight)
   if (!flight) {
     worker(root, 8.14, -2.38, -1.65, '#d98523').position.y = 0.018
@@ -159,6 +162,8 @@ export function buildWorld(root: THREE.Group, flight = false) {
   const truck = van(root)
   return (time: number, story: number, free = false) => {
     animate(time, story)
+    grade?.(time)
+    serve?.(time)
     const { x, z, yaw } = free ? deliveryRun(time) : route(story)
     truck.position.x = x
     truck.position.z = z

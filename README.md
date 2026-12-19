@@ -6,16 +6,18 @@ Explore Grove Beverages, a fictional starfruit juice business running on [Bilibi
 
 ## Fly through the campus
 
-- Drag to look around. Tap a point to move there. Use the stick or **WASD** to steer, even through walls. Hold **Shift** for speed. The up and down buttons or **E** and **Q** change height. Left and right arrow keys turn the camera.
-- Click a monitor to inspect it. Nearby displays also have a button and a keyboard shortcut, **F**. Close a record to return to the same spot.
+- **Touch** anywhere to move there, even through a wall. Slide up to rise, down to descend or sideways to turn. Pinch to zoom in or out. Drag with two fingers to look around without changing height.
+- **Mouse** users can click to move, drag to turn or change height, and scroll to zoom at the pointer. Hold **Shift** while dragging to look up or down.
+- **WASD** moves, **Shift** boosts speed, and **E** and **Q** raise and lower the camera. The left and right arrows turn. **+** and **−** zoom. **0** resets zoom.
+- Tap a monitor to inspect it. Nearby displays also have a button and a keyboard shortcut, **F**. Close a record to return to the same spot.
 - **Office** takes you through the entrance. The map button or **M** opens an optional directory. Steer to interrupt a flight. **Home** brings the campus back into view.
 - **Story** follows a 500-bottle order in 45 seconds. Choose **Open Bilibi** to pause and inspect a record. During production, tap the line dashboard or choose **View section** for a cutaway. **Space** pauses playback. **Explore** returns to free flight.
 
 ## What connects the teams
 
-Receiving unloads fruit crates. The QA team checks fill volume and cap seals for lot SF-0318. Line 01 makes 300 bottles. With 200 more from stock, dispatch can send 25 cartons of 20 bottles to Sunrise Juice Bar. Finance matches RM 3,000 to the invoice.
+Watch a grader check the fruit and a colleague record the result on a tablet. At receiving, the forklift driver looks over a shoulder before backing away with the crates. The QA team checks fill volume and cap seals for lot SF-0318. Line 01 makes 300 bottles. With 200 more from stock, dispatch can send 25 cartons of 20 bottles to Sunrise Juice Bar. Finance matches RM 3,000 to the invoice.
 
-The meeting room shows the effect on Central's sales target. At the manager's desk, compare territories and individual results. At the sales desk, ask AI Bot about Bayview Café. Compare quantities and assign a follow-up. The meeting board reflects the call while booked sales stay unchanged. Undo the assignment at the sales desk or reload to reset.
+In the meeting room, the presenter and team discuss Central's sales target. At the manager's desk, compare territories and individual results. At the sales desk, ask AI Bot about Bayview Café. Compare quantities and assign a follow-up. The meeting board reflects the call while booked sales stay unchanged. Undo the assignment at the sales desk or reload to reset.
 
 All businesses, staff, numbers, AI replies and actions are examples. The free-flight scene runs concurrent loops so visitors can discover each part of the work at any time. The order story presents the events in sequence. The demo makes no calls to an AI service, requires no credentials and writes no records. **Try Bilibi** opens the [trial](https://try.bilibi.app/) separately.
 
@@ -52,16 +54,16 @@ Use `?embed` alone to start with the compact order story. Reduced motion disable
 
 ## Make it your own
 
-| File                                                                                                               | What to change                                         |
-| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
-| [world.ts](src/world.ts), [buildings.ts](src/buildings.ts), [places.ts](src/places.ts)                             | Campus, buildings and interiors                        |
-| [shift.ts](src/shift.ts), [crew.ts](src/crew.ts), [logistics.ts](src/logistics.ts)                                 | Staff routes, gait, cargo and forklift cycles          |
-| [factory.ts](src/factory.ts), [lab.ts](src/lab.ts), [dashboard.ts](src/dashboard.ts)                               | Enclosed plant, QA and machine telemetry               |
-| [office-model.ts](src/office-model.ts), [office-staff.ts](src/office-staff.ts)                                     | Furniture, office staff and gestures                   |
-| [sales.ts](src/sales.ts), [office-monitors.ts](src/office-monitors.ts), [office-screens.ts](src/office-screens.ts) | Sales scenario, physical monitors and expanded records |
-| [office-walk.ts](src/office-walk.ts), [flight-controls.ts](src/flight-controls.ts)                                 | Movement, map and input                                |
-| [story.ts](src/story.ts), [screens.ts](src/screens.ts), [computer.ts](src/computer.ts)                             | Order timeline and workstation                         |
-| [scene.ts](src/scene.ts), [office-scene.ts](src/office-scene.ts), [office-cpu.ts](src/office-cpu.ts)               | Cameras, lighting and rendering                        |
+| File                                                                                                                             | What to change                                         |
+| -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| [world.ts](src/world.ts), [buildings.ts](src/buildings.ts), [places.ts](src/places.ts)                                           | Campus, buildings and interiors                        |
+| [shift.ts](src/shift.ts), [crew.ts](src/crew.ts), [logistics.ts](src/logistics.ts)                                               | Staff routes, gait, cargo and forklift cycles          |
+| [factory.ts](src/factory.ts), [lab.ts](src/lab.ts), [dashboard.ts](src/dashboard.ts)                                             | Enclosed plant, QA and machine telemetry               |
+| [office-model.ts](src/office-model.ts), [office-staff.ts](src/office-staff.ts), [portraits.ts](src/portraits.ts)                 | Furniture, office staff and gestures                   |
+| [sales.ts](src/sales.ts), [office-monitors.ts](src/office-monitors.ts), [office-screens.ts](src/office-screens.ts)               | Sales scenario, physical monitors and expanded records |
+| [office-walk.ts](src/office-walk.ts), [flight-controls.ts](src/flight-controls.ts), [flight-gestures.ts](src/flight-gestures.ts) | Movement, map and input                                |
+| [story.ts](src/story.ts), [screens.ts](src/screens.ts), [computer.ts](src/computer.ts)                                           | Order timeline and workstation                         |
+| [scene.ts](src/scene.ts), [office-scene.ts](src/office-scene.ts), [office-cpu.ts](src/office-cpu.ts)                             | Cameras, lighting and rendering                        |
 
 Three.js renders the campus with WebGL 2. Without WebGL, free flight uses a software renderer for the same 3D geometry, animation and displays. The optional order story uses layered Blender artwork on those devices. Rebuild those layers using the [offline tools](tools/render/).
 

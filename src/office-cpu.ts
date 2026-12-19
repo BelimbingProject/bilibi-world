@@ -11,6 +11,7 @@ type Surface = {
   points: Float32Array
   index: Uint32Array
   colors: Uint32Array
+  smooth?: Uint32Array
   coords: Float32Array
   texture?: Texture
   moving: boolean
@@ -93,6 +94,7 @@ function prepare(
   // projection only, leaving separate colours across hard edges.
   const points = new Float32Array(count * 3)
   const coords = new Float32Array(uv ? count * 2 : 0)
+  const smooth: Uint32Array | undefined = object.userData.smooth ? new Uint32Array(count) : undefined
   lookup.fill(0)
   let n = 0
   const matrix = new T.Matrix3().getNormalMatrix(object.matrixWorld)
@@ -116,8 +118,9 @@ function prepare(
       p.y += y
       p.z += z
       normalSum.add(vector.fromBufferAttribute(normal, k))
-      const key =
-        (((x * 1e5) | 0) ^ Math.imul(y * 1e5, 31) ^ Math.imul(z * 1e5, 719)) & (lookup.length - 1)
+      const key = smooth
+        ? k & (lookup.length - 1)
+        : (((x * 1e5) | 0) ^ Math.imul(y * 1e5, 31) ^ Math.imul(z * 1e5, 719)) & (lookup.length - 1)
       let i = lookup[key] - 1
       if (uv || i < 0 || x !== points[3 * i] || y !== points[3 * i + 1] || z !== points[3 * i + 2]) {
         i = n++
@@ -125,12 +128,30 @@ function prepare(
         points[3 * i] = x
         points[3 * i + 1] = y
         points[3 * i + 2] = z
+        if (smooth) {
+          // Bake vertex colours only for close-up portraits. Hard edges and
+          // distant scenery retain the cheaper per-triangle lighting path.
+          vector.applyNormalMatrix(matrix)
+          const daylight = Math.max(0, vector.x * 0.43 + vector.y * 0.7 + vector.z * 0.57)
+          const w = campus
+            ? 0.65 + 0.2 * vector.y + 0.95 * daylight
+            : 0.64 +
+              0.17 * vector.y +
+              0.59 * daylight +
+              0.071 * Math.abs(object.matrixWorld.elements[12])
+          smooth[i] =
+            lit(color.getX(k), w) | (lit(color.getY(k), w) << 8) | (lit(color.getZ(k), w) << 16)
+        }
         if (uv) {
           coords[i * 2] = uv.getX(k)
           coords[i * 2 + 1] = 1 - uv.getY(k)
         }
       }
       index[a + b] = i
+    }
+    if (smooth) {
+      colors[a / 3] = smooth[index[a]]
+      continue
     }
     p.multiplyScalar(1 / 3).applyMatrix4(object.matrixWorld)
     normalSum.applyNormalMatrix(matrix)
@@ -152,7 +173,7 @@ function prepare(
   })
   const xyz = points.slice(0, n * 3)
   const bounds = new T.Box3().setFromArray(xyz).getBoundingSphere(new T.Sphere())
-  return { object, points: xyz, index, colors, coords, moving, bounds, campus, shown: false }
+  return { object, points: xyz, index, colors, smooth, coords, moving, bounds, campus, shown: false }
 }
 
 function readTexture(map: T.Texture): Texture {
@@ -254,6 +275,7 @@ export function softwareOffice(canvas: HTMLCanvasElement, root: T.Group) {
       }
     | undefined
   let texture: Level | undefined
+  let shades: Uint32Array | undefined
   let contact = false
   let baking = false,
     alpha = 0xff000000
@@ -318,6 +340,37 @@ export function softwareOffice(canvas: HTMLCanvasElement, root: T.Group) {
       dudy = 0,
       dvdx = 0,
       dvdy = 0
+    // For subpixel or near-clipped triangles the flat colour is sufficient.
+    const smooth = shades && det < -2 && Math.max(a, b, c) < vertices ? shades : undefined
+    let r0 = 0,
+      g0 = 0,
+      b0 = 0,
+      rx = 0,
+      gx = 0,
+      bxStep = 0,
+      ry = 0,
+      gy = 0,
+      byStep = 0
+    if (smooth) {
+      const ca = smooth[a],
+        cb = smooth[b],
+        cc = smooth[c]
+      r0 = ca & 255
+      g0 = (ca >>> 8) & 255
+      b0 = ca >>> 16
+      const rb = (cb & 255) - r0,
+        rc = (cc & 255) - r0,
+        gb = ((cb >>> 8) & 255) - g0,
+        gc = ((cc >>> 8) & 255) - g0,
+        bb = (cb >>> 16) - b0,
+        bc0 = (cc >>> 16) - b0
+      rx = (rb * dy2 - rc * dy1) * inv
+      ry = (dx1 * rc - dx2 * rb) * inv
+      gx = (gb * dy2 - gc * dy1) * inv
+      gy = (dx1 * gc - dx2 * gb) * inv
+      bxStep = (bb * dy2 - bc0 * dy1) * inv
+      byStep = (dx1 * bc0 - dx2 * bb) * inv
+    }
     const tex = texture
     if (tex) {
       const ub = u[b] - u[a],
@@ -339,7 +392,21 @@ export function softwareOffice(canvas: HTMLCanvasElement, root: T.Group) {
       if (left >= right) continue
       let z = da + dzdx * (left - ax) + dzdy * (j - ay)
       const stop = (j * width + right) | 0
-      if (!tex) {
+      if (smooth) {
+        let r = r0 + rx * (left - ax) + ry * (j - ay),
+          g = g0 + gx * (left - ax) + gy * (j - ay),
+          blue = b0 + bxStep * (left - ax) + byStep * (j - ay)
+        for (
+          let p = (j * width + left) | 0;
+          p < stop;
+          p++, z += dzdx, r += rx, g += gx, blue += bxStep
+        ) {
+          if (z > depth[p]) {
+            depth[p] = z
+            pixels[p] = (r + 0.5) | ((g + 0.5) << 8) | ((blue + 0.5) << 16) | alpha
+          }
+        }
+      } else if (!tex) {
         for (let p = (j * width + left) | 0; p < stop; p++, z += dzdx) {
           if (z > depth[p]) {
             depth[p] = z
@@ -438,6 +505,7 @@ export function softwareOffice(canvas: HTMLCanvasElement, root: T.Group) {
     const m = transform.multiplyMatrices(eye, matrix).elements
     const hw = width * 0.5,
       hh = height * 0.5
+    shades = baking ? undefined : surface.smooth
     contact = !!object.userData.contact
     texture = baking ? undefined : surface.texture?.levels[0]
     if (texture && surface.texture) {

@@ -3,7 +3,7 @@
 // Coordinates are campus units (four metres). All motion is seekable.
 import * as T from 'three'
 import { box, cyl, group, rod, label, batch } from './kit.ts'
-import { crew } from './crew.ts'
+import { crew, workRoute } from './crew.ts'
 
 const graphite = '#263033',
   tyre = '#161d21',
@@ -258,11 +258,18 @@ function forklift(parent: T.Group, paint = yellow, operator = 1) {
   box(mast, 0, 0.598, -0.108, 0.166, 0.021, 0.029, steel)
   batch(mast)
   batch(p)
-  function drive(time: number, height: number, travel: number, angle: number, steering: number) {
+  function drive(
+    time: number,
+    height: number,
+    travel: number,
+    angle: number,
+    steering: number,
+    reverse: number,
+  ) {
     carriage.position.y = height - floor
     mast.position.y = Math.max(0, carriage.position.y - 0.36)
     lamp.rotation.y = time * 11
-    driver.tick(time, false)
+    driver.tick(time, undefined, steering, reverse)
     for (const { rim, hub, s, z } of wheels) {
       hub.rotation.y = z ? steering * 1.25 : 0
       rim.rotation.x = ((z || -s * 0.119) * angle - travel) / (z ? 0.061 : 0.075)
@@ -281,6 +288,8 @@ export function logistics(parent: T.Group) {
     cases = pallet(root, false)
   const { p, drive: operate } = forklift(root)
   const receiver = crew(root, 'warehouse', 0)
+  receiver.root.position.y = floor
+  const patrol = workRoute([5.77, -1.303], [6.356, -1.303], 2.76, 3.63, 3.12, 0)
   // The divider protects a short pedestrian route on the street side.
   for (const x of [5.69, 6.48]) cyl(root, x, 0.126, -1.575, 0.013, 0.242, yellow, 8)
   for (const h of [0.116, 0.224]) box(root, 6.085, h, -1.575, 0.821, 0.018, 0.018, yellow)
@@ -310,7 +319,10 @@ export function logistics(parent: T.Group) {
     p.position.set(x, floor, lane)
     p.rotation.y = yaw
     const steering = step(t, 4.85, 5.18) - step(t, 7.53, 7.83)
-    operate(time, height, (x - turn) * (pivot < 0.5 ? -1 : 1), yaw - half, steering)
+    const reversing = incoming
+      ? step(t, 2.26, 2.84) - step(t, 4.74, 5.36) + step(t, 9.96, 10.49) - step(t, 11.68, 12.29)
+      : step(t, 0.48, 1.1) - step(t, 2.23, 2.81) + step(t, 7.55, 8.06) - step(t, 9.89, 10.48)
+    operate(time, height, (x - turn) * (pivot < 0.5 ? -1 : 1), yaw - half, steering, reversing)
     curtain.scale.y = 1 - 0.968 * step(t, 0.12, 0.93)
     shutter.scale.y = 0.019 + 0.981 * step(t, 17.32, 17.97)
     produce.visible = incoming
@@ -331,14 +343,7 @@ export function logistics(parent: T.Group) {
       )
       cargo.rotation.y = -Math.PI
     }
-    const walk = time % 10
-    const dx =
-      T.MathUtils.clamp((walk - 0.7) / 2.25, 0, 1) - T.MathUtils.clamp((walk - 5.7) / 2.25, 0, 1)
-    receiver.root.position.set(5.77 + 0.586 * dx, floor, -1.303)
-    receiver.root.rotation.y =
-      half *
-      (-step(walk, 0.15, 0.7) + step(walk, 2.95, 3.47) + step(walk, 5.15, 5.7) - step(walk, 7.95, 8.47))
-    receiver.tick(time, (walk > 0.7 && walk < 2.95) || (walk > 5.7 && walk < 7.95))
+    receiver.tick(time + 0.64, patrol)
   }
   update(0)
   return update
@@ -381,7 +386,11 @@ export function putaway(parent: T.Group) {
       (shelf.y - low) * step(t, 14.25, 16.04)
     p.position.set(aisle + insertion - retreat, floor, staging - reach - approach - reverse)
     p.rotation.y = -Math.PI + pivot
-    drive(time, height, insertion - retreat - approach - reverse, pivot, steering)
+    const reversing =
+      clock < 17
+        ? step(t, 1.92, 2.58) - step(t, 5.79, 6.24) + step(t, 12.13, 12.71) - step(t, 14, 14.65)
+        : step(t, 0.16, 0.61) - step(t, 1.68, 2.1) + step(t, 9.64, 10.31) - step(t, 11.77, 12.34)
+    drive(time, height, insertion - retreat - approach - reverse, pivot, steering, reversing)
 
     // Only lower a free carriage after the tines have cleared the rack.
     if (t < 1.65) cargo.position.set(aisle, floor, staging)

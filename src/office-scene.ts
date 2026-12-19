@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { flightFov } from './flight-gestures.ts'
 import { batch } from './kit.ts'
 import { officeViews } from './office-views.ts'
 import { rooms } from './sales.ts'
@@ -11,10 +12,16 @@ type View = ReturnType<typeof mount>
 export function placeCamera(camera: T.PerspectiveCamera, pose: Pose, aspect: number) {
   camera.position.set(pose.x, pose.y, pose.z)
   camera.rotation.set(pose.pitch, -pose.yaw, 0, 'YXZ')
-  if (aspect !== camera.aspect || !camera.userData.walk || camera.userData.fov !== pose.fov) {
+  if (
+    aspect !== camera.aspect ||
+    !camera.userData.walk ||
+    camera.userData.fov !== pose.fov ||
+    camera.zoom !== (pose.zoom ?? 1)
+  ) {
     camera.userData.fov = pose.fov
     camera.userData.walk = true
     camera.aspect = aspect
+    camera.zoom = pose.zoom ?? 1
     // Preserve a useful horizontal field of view on portrait screens.
     camera.fov = flightFov(aspect) + (pose.fov ?? 0)
     camera.updateProjectionMatrix()
@@ -22,7 +29,20 @@ export function placeCamera(camera: T.PerspectiveCamera, pose: Pose, aspect: num
   camera.updateMatrixWorld()
 }
 
-const flightFov = (aspect: number) => clamp(T.MathUtils.radToDeg(2 * Math.atan(1.015 / aspect)), 52, 103)
+// Centre an aerial selection at the current height, leaving enough space in
+// front for a visitor to descend beside the chosen object and see it at eye level.
+export function aerialView(camera: T.PerspectiveCamera, hit: T.Vector3) {
+  const height = camera.position.y - hit.y
+  const offset = clamp(height * 0.13, 2.2, 4.2)
+  const forward = camera.getWorldDirection(new T.Vector3())
+  const scale = offset / Math.hypot(forward.x, forward.z)
+  return {
+    x: clamp(hit.x - forward.x * scale, -96, 96),
+    z: clamp(hit.z - forward.z * scale, -96, 96),
+    pitch: clamp(-Math.atan2(height, offset), -1.47, 1.22),
+  }
+}
+
 function lightRoom(scene: T.Scene, shiftRoot: T.Group) {
   scene.add(new T.HemisphereLight(0xf1f6ff, 0xf2d6b9, 1.7))
   const sun = new T.DirectionalLight(0xffefd2, 2.15)
@@ -253,7 +273,12 @@ export function officeScene(view: View, reduced: boolean, state: Review) {
       resize()
     }
     placeCamera(camera, p, width / height)
-    const changed = !previous.equals(camera.matrixWorld)
+    const changed =
+      !previous.equals(camera.matrixWorld) ||
+      camera.userData.lastZoom !== camera.zoom ||
+      camera.userData.lastFov !== camera.fov
+    camera.userData.lastZoom = camera.zoom
+    camera.userData.lastFov = camera.fov
     if (!useGL) {
       stillFor = changed ? 0 : stillFor + dt
       if (inMotion !== stillFor < 0.16) {
@@ -294,10 +319,21 @@ export function officeScene(view: View, reduced: boolean, state: Review) {
       if (hit?.object === panel.object) return { room }
     }
     if (hover) return
+    // A tap uses the floor beneath the visitor, including the floor of the
+    // training room. Taps on a wall or the skyline still point somewhere.
+    const p = camera.position
+    const upstairs = Math.abs(p.x) < 4.65 && p.z > -6 && p.z < 9.2 && p.y > 3.1 && p.y < 6.4
+    floor.constant = upstairs ? -3.1 : 0
+    if (p.y > 6.4 && ray.ray.direction.y < -0.16) {
+      // Use the visible surface. Projecting a roof onto the ground would
+      // send the camera several metres past the building.
+      ray.far = 88
+      const surface = ray.intersectObject(space.root).find((hit) => hit.object.visible)
+      if (surface && p.y - surface.point.y > 1.4) return { point: aerialView(camera, surface.point) }
+    }
     const aim = ray.ray.intersectPlane(floor, new T.Vector3())
-    const reach = clamp(camera.position.y * 3.5, 4, 88)
-    const point =
-      aim && camera.position.distanceTo(aim) < reach ? aim : ray.ray.at(reach, new T.Vector3())
+    const reach = clamp((p.y + floor.constant) * 4, 3, 88)
+    const point = aim && p.distanceTo(aim) < reach ? aim : ray.ray.at(reach, new T.Vector3())
     return { point: { x: clamp(point.x, -96, 96), z: clamp(point.z, -96, 96) } }
   }
   function nearby(): Room | 'board' | 'qa' | undefined {

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { ball, box, cyl, group } from './kit.ts'
+import { attendant } from './places.ts'
+import { ball, batch, box, cyl, group } from './kit.ts'
 
 type Vec = THREE.Vector3
 type Random = () => number
@@ -273,7 +274,82 @@ function harvestBin(parent: THREE.Group, x: number, z: number, r: Random) {
   fruit.emit(g)
 }
 
-export function orchard(parent: THREE.Group) {
+// The grading pair stand on the far side of the bins, leaving the collection
+// aisle clear. One turns a sample under the light, the other logs the grade.
+function graders(parent: THREE.Group) {
+  const sorter = group(parent, -0.64, 0.025, 3.695)
+  sorter.rotation.y = Math.PI - 0.17
+  const inspect = attendant(sorter, 1, 0xa86135)
+  const sample = group(sorter)
+  sample.userData.dynamic = true
+  const fruit = new Foliage()
+  carambola(fruit, new V(0, 0.036, 0), seed(-1, 4))
+  fruit.emit(sample)
+  const clerk = group(parent, -0.242, 0.025, 3.91)
+  clerk.rotation.y = 1.24
+  const log = attendant(clerk, 2, 0x436d73)
+  const pad = group(clerk)
+  pad.userData.dynamic = true
+  box(pad, 0, 0, 0, 0.067, 0.006, 0.09, 0x252b2f)
+  box(pad, 0, 0.0034, 0, 0.06, 0.001, 0.082, 0xf0f3e1)
+  box(pad, 0, 0.0041, -0.035, 0.06, 0.001, 0.011, 0x245442)
+  for (let i = 0; i < 5; i++) box(pad, -0.005, 0.0041, -0.021 + i * 0.012, 0.039, 0.001, 0.002, 0x578078)
+  batch(pad)
+  const touch = new V()
+  return (time: number) => {
+    const t = (time + 1.2) % 8.28
+    const smooth = (a: number, b: number) => THREE.MathUtils.smoothstep(t, a, b)
+    const lift = smooth(0.2, 1.48) - smooth(5.42, 6.57)
+    const roll = smooth(1.68, 2.71) - smooth(4.83, 5.95)
+    const confer = smooth(2.87, 3.34) - smooth(4.53, 4.96)
+    sample.position.set(
+      0.026 * Math.sin(0.9 * t) * lift,
+      0.258 + 0.082 * lift + 0.014 * confer,
+      -0.136 + 0.042 * lift - 0.019 * confer,
+    )
+    sample.rotation.set(0.08 + 0.73 * roll, 0.35 + 1.68 * roll, 0.22 - 0.29 * roll)
+    for (const side of [-1, 1]) {
+      const hand = side < 0 ? inspect.left.position : inspect.right.position
+      hand.copy(sample.position)
+      hand.x += side * 0.02
+      hand.y += side * (0.004 - 0.011 * roll)
+      hand.z += 0.005
+    }
+    inspect.lips.scale.y = 1 + confer * (0.24 + 0.16 * Math.sin(time * 24) + 0.08 * Math.sin(time * 32))
+    inspect.update(
+      time,
+      0.325 - 0.24 * lift,
+      0.09 + 0.36 * confer,
+      0.34 - 0.39 * confer,
+      -0.09 + 0.7 * confer - 12 * sample.position.x * (1 - confer),
+    )
+
+    const watch = smooth(2.94, 3.67) - smooth(4.88, 5.22)
+    const write = smooth(5.31, 5.65) - smooth(7.18, 7.75)
+    pad.position.set(-0.018, 0.294 + 0.005 * Math.sin(time * 1.73), -0.102 + 0.012 * watch)
+    pad.rotation.x = 0.47 - 0.21 * watch
+    log.left.rotation.x = pad.rotation.x
+    log.left.position.copy(pad.position)
+    log.left.position.x -= 0.038
+    log.left.position.z += 0.005
+    touch.set(
+      0.018 - 0.012 * write,
+      0.032 - 0.01 * write + 0.007 * Math.sin(15 * time) * write,
+      0.006 + 0.012 * Math.sin(5 * time) * write,
+    )
+    log.right.rotation.x = pad.rotation.x - 0.12 * write
+    log.right.position.copy(touch).applyQuaternion(pad.quaternion).add(pad.position)
+    log.update(
+      time,
+      0.092,
+      0.059,
+      0.46 - 0.37 * watch + 0.049 * watch * Math.sin(9 * time),
+      0.075 - 0.25 * watch,
+    )
+  }
+}
+
+export function orchard(parent: THREE.Group, flight = false) {
   const r = seed(12.8, 5.2)
   ground(parent, r)
   for (let row = -2; row <= 2; row++) {
@@ -292,6 +368,7 @@ export function orchard(parent: THREE.Group) {
   for (const x of [-3.13, -2.81, -2.49, 1.16, 1.49, 1.82, 2.16]) {
     harvestBin(parent, x > 0 ? x - 2.8 : x, 3.94 + r() * 0.033, r)
   }
+  if (flight) return graders(parent)
   worker(parent, -2.01, 4.09, 1.41, '#a36a38').position.y = 0.025
   worker(parent, 0.77, 3.89, -2.74, '#405e6b').position.y = 0.025
 }

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#f9f8ed" />
+    <title>Bilibi World · A starfruit juice business in miniature</title>
+    <meta
+      name="description"
+      content="Follow an order for 500 bottles through a miniature orchard, factory and juice bar in an interactive Bilibi demo."
+    />
+    <link rel="icon" href="./favicon.svg" />
+  </head>
+  <body>
+    <header>
+      <div class="brand"><img src="./favicon.svg" alt="" />bilibi <span>World</span></div>
+      <nav aria-label="View controls">
+        <button id="explore" aria-pressed="false"></button>
+        <button id="audio"></button>
+        <button id="full"></button>
+      </nav>
+    </header>
+    <main>
+      <div id="scene">
+        <div
+          id="viewport"
+          tabindex="0"
+          role="group"
+          aria-label="Miniature business. Drag to rotate. Use arrow keys to turn and plus or minus to zoom."
+        >
+          <img
+            id="poster"
+            src="./world.webp"
+            alt="A miniature starfruit orchard, bottling plant, depot, juice bar and office around a star-shaped fountain."
+          />
+          <div id="pins" hidden></div>
+        </div>
+        <div id="zoom"></div>
+      </div>
+      <aside id="screen"></aside>
+    </main>
+    <footer>
+      <div id="player">
+        <button id="play"></button>
+        <div class="timeline">
+          <div id="chapters"></div>
+          <input
+            id="scrub"
+            type="range"
+            aria-label="Story position in seconds"
+            min="0"
+            max="45"
+            step=".05"
+            value="0"
+          />
+        </div>
+        <div class="time"><span id="clock">0:00</span> / 0:45</div>
+        <button id="replay" title="Restart story" aria-label="Restart story"></button>
+      </div>
+      <div id="legend"></div>
+    </footer>
+    <noscript>Turn on JavaScript to play the Bilibi World story.</noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

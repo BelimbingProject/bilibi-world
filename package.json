@@ -1,0 +1,26 @@
+{
+  "name": "bilibi-world",
+  "version": "1.0.0",
+  "description": "A miniature 3D starfruit juice business. Follow one order through Bilibi.",
+  "scripts": {
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "dev": "vite",
+    "build": "tsc && vite build --base=./",
+    "preview": "vite preview"
+  },
+  "author": "Belimbing Project",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "three": "^0.183.2"
+  },
+  "devDependencies": {
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource-variable/newsreader": "^5.3.1",
+    "@types/three": "^0.183.1",
+    "lucide": "^1.94.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.1"
+  }
+}

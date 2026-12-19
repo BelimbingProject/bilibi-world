@@ -4,7 +4,7 @@ import { snapshot, chapters, route, duration } from '../src/story.ts'
 import { buildWorld } from '../src/world.ts'
 import { batch } from '../src/kit.ts'
 import { board } from '../src/board.ts'
-import { traffic } from '../src/traffic.ts'
+import { traffic, deliveryRun } from '../src/traffic.ts'
 import { district } from '../src/district.ts'
 import { shot } from '../src/tour.ts'
 import { Group, InstancedMesh, Raycaster, Vector3 } from 'three'
@@ -174,5 +174,26 @@ test('the line board agrees with the order in both layouts, including on replay'
           label,
         )
     }
+  }
+})
+
+test('delivery van stops at both addresses and clears the junction between cars', () => {
+  const world = new Group()
+  const drive = traffic(world)
+  assert.deepEqual(deliveryRun(12), route(30))
+  assert.deepEqual(deliveryRun(23), route(35))
+  assert.deepEqual(deliveryRun(59), deliveryRun(23))
+  let previous = deliveryRun(0)
+  for (let n = 1; n < 36 * 30; n++) {
+    const t = n / 30
+    const van = deliveryRun(t)
+    assert.ok(van.x <= previous.x && Math.hypot(van.x - previous.x, van.z - previous.z) < 0.16)
+    drive(t)
+    for (const car of world.children) {
+      const dx = Math.abs(car.position.x - van.x)
+      const dz = Math.abs(car.position.z - van.z)
+      assert.ok(dx > 1.27 || dz > 1.08, 'intersection occupied at ' + t)
+    }
+    previous = van
   }
 })

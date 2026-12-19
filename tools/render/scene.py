@@ -1,4 +1,4 @@
-"""Render the campus, factory interior, workstation and offices in Blender Cycles."""
+"""Render the poster, exterior layers and factory interior in Blender Cycles."""
 
 import json
 import math
@@ -157,14 +157,7 @@ def import_batch(entry):
         link(color.outputs[0], multiply.inputs[2])
         color = multiply
     link(color.outputs[0], shader.inputs['Base Color'])
-    obj = add(file, mesh)
-    if office and entry.get('sky'):
-        # The blue backdrop behind the blinds must let direct sun pass.
-        obj.visible_shadow = False
-    if entry.get('screen'):
-        # HTML and canvas provide display pixels at runtime. Suppress glare.
-        shader.inputs['Specular IOR Level'].default_value = 0
-    return obj, entry['layer'], entry['shell'], entry.get('motion')
+    return add(file, mesh), entry['layer'], entry['shell'], entry.get('motion')
 
 
 def render(layer, samples, bounds=None):
@@ -214,83 +207,13 @@ def setup_desk():
         lamp.data.color = color
 
 
-def office_point(point):
-    x, y, z = point
-    return Vector((x, -z, y))
-
-
-def setup_office(views):
-    # Each view shares the same lighting. Two strips of cool skylight and
-    # a low warm key pick up the profile of the slats on the desks.
-    scene.render.resolution_x = 1920
-    scene.render.resolution_y = 1080
-    scene.render.resolution_percentage = 50 if '--draft' in sys.argv else 100
-    scene.render.use_persistent_data = True
-    scene.world = bpy.data.worlds.new('Daylight')
-    scene.world.use_nodes = True
-    scene.world.node_tree.nodes['Background'].inputs[0].default_value = (.63, .79, 1, 1)
-    scene.world.node_tree.nodes['Background'].inputs[1].default_value = .5
-    scene.view_settings.exposure = .18
-    scene.cycles.sample_clamp_indirect = .93
-    scene.cycles.max_bounces = 2
-    scene.cycles.diffuse_bounces = 1
-    camera = add('Camera', bpy.data.cameras.new('Camera'))
-    camera.data.clip_start = .01
-    camera.data.sensor_fit = 'HORIZONTAL'
-    camera.data.dof.use_dof = True
-    camera.data.dof.aperture_fstop = 3.8
-    scene.camera = camera
-    sun = add('Sun', bpy.data.lights.new('Sun', 'SUN'))
-    aim(sun, office_point((-4.5, 1.96, 1.9)))
-    sun.data.energy = 7.1
-    sun.data.color = (1, .75, .46)
-    sun.data.angle = math.radians(0.95)
-
-    def panel(eye, target, width, height, power, color):
-        lamp = add('Panel', bpy.data.lights.new('Panel', 'AREA'))
-        aim(lamp, office_point(eye), office_point(target))
-        lamp.data.shape = 'RECTANGLE'
-        lamp.data.size = width
-        lamp.data.size_y = height
-        lamp.data.color = color
-        lamp.data.energy = power
-
-    for z in (-3.18, 2.35):
-        panel((-4.32, 1.87, z), (0, .8, z), 4.5, 2.2, 180, (.92, .96, 1))
-        panel((4.32, 1.87, z), (0, .8, z), 4.5, 2.2, 159, (.69, .83, 1))
-        panel((0, 2.8, z), (0, 0, z), 5.1, 2.4, 45, (1, .92, .8))
-    # The displays supply a soft wash on faces and keyboards.
-    for v in views.values():
-        x, y, z = v['center']
-        w = v['width']
-        panel((x, y, z + .006), (x, y, z + 1), w, w * 9 / 16, w * w, (.76, .95, 1))
-
-
-def render_office(views):
-    camera = scene.camera
-    for name, v in views.items():
-        eye = office_point(v['eye'])
-        target = office_point(v['target'])
-        aim(camera, eye, target)
-        camera.data.angle = math.radians(v['fov'])
-        distance = office_point(v['center']) - eye
-        camera.data.dof.focus_distance = distance.dot((target - eye).normalized())
-        render(name, 24)
-
-
-office = '--office' in sys.argv
 desk = '--desk' in sys.argv
-if office:
-    office_views = json.loads(Path('office.json').read_text())
-    setup_office(office_views)
-elif desk:
+if desk:
     setup_desk()
 else:
     setup_studio()
 parts = [import_batch(batch) for batch in json.loads(Path('scene.json').read_text())]
-if office:
-    render_office(office_views)
-elif desk:
+if desk:
     render('desk', 24)
 elif '--interior' not in sys.argv:
     render('van', 24, (700, 475, 980, 740))
@@ -298,7 +221,7 @@ elif '--interior' not in sys.argv:
     render('base', 24)
     render('cutaway', 24)
     render('poster', 24)
-if not desk and not office and '--exterior' not in sys.argv:
+if not desk and '--exterior' not in sys.argv:
     camera = scene.camera
     camera.data.type = 'PERSP'
     camera.data.angle = math.radians(FOV)

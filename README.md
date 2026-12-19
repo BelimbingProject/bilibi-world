@@ -1,43 +1,34 @@
-# Bilibi World
+# <img src="public/bilibi.svg" width="30" alt=""> bilibi world
 
-Can Grove Beverages deliver 500 bottles of starfruit juice by Friday?
+Explore Grove Beverages, a fictional starfruit juice business running on [Bilibi](https://bilibi.app). Fly down to the loading bays, follow a pallet or look over someone's shoulder. Start anywhere.
 
 ![Grove Beverages, from the orchard and bottling hall to the loading bays and office](public/world.webp)
 
-Follow one order through [Bilibi](https://bilibi.app) and join the Friday sales meeting in a 65-second tour. The depot has 200 bottles in stock. On Tuesday, Line 01 fills another 300. Staff pack the order into 25 cartons and deliver it to Sunrise Juice Bar on Thursday.
+## Fly through the campus
 
-## Visit the sales office
+- Drag to look around. Tap a point to move there. Use the stick or **WASD** to steer, even through walls. Hold **Shift** for speed. The up and down buttons or **E** and **Q** change height. Left and right arrow keys turn the camera.
+- Click a monitor to inspect it. Nearby displays also have a button and a keyboard shortcut, **F**. Close a record to return to the same spot.
+- **Office** takes you through the entrance. The map button or **M** opens an optional directory. Steer to interrupt a flight. **Home** brings the campus back into view.
+- **Story** follows a 500-bottle order in 45 seconds. Choose **Open Bilibi** to pause and inspect a record. During production, tap the line dashboard or choose **View section** for a cutaway. **Space** pauses playback. **Explore** returns to free flight.
 
-Choose **Office** or tap the office building. Open each display by tapping it or using the button below it.
+## What connects the teams
 
-1. **Meeting room**. Compare booked sales and monthly targets across three territories. Open SO-1042 to see how Sunrise took Central past its target. North is still RM 5,300 short.
-2. **Sales manager**. Compare orders, sales and targets for nine reps. Look at Priya’s accounts in North. Bayview Café last ordered four weeks ago.
-3. **Sales desk**. Ask AI Bot about a repeat order. Compare 880, 900 and 920 bottles. Assign the 11 am call to Priya, then check the meeting board. The task appears immediately. Sales stay at RM 147,800 until the customer commits.
+Receiving unloads fruit crates. The QA team checks fill volume and cap seals for lot SF-0318. Line 01 makes 300 bottles. With 200 more from stock, dispatch can send 25 cartons of 20 bottles to Sunrise Juice Bar. Finance matches RM 3,000 to the invoice.
 
-The call is simulated. Undo it at Priya’s desk or reload the page to reset the demo. **Try Bilibi** opens the [trial](https://try.bilibi.app/) separately. No records or actions transfer to it.
+The meeting room shows the effect on Central's sales target. At the manager's desk, compare territories and individual results. At the sales desk, ask AI Bot about Bayview Café. Compare quantities and assign a follow-up. The meeting board reflects the call while booked sales stay unchanged. Undo the assignment at the sales desk or reload to reset.
 
-## Explore the demo
-
-- Choose **Open Bilibi** during the order to pause the story and inspect the current record on the office computer. The menu includes AI Chat, sales orders, stock, production orders, shop floor, delivery orders and invoices.
-- Choose **Production** to enter the bottling hall. Tap the overhead display or **Line dashboard** to inspect output, speed, power, energy and downtime. Line 02 has a separate order and a cap feeder fault. **View section** removes the roof and front wall so you can inspect the equipment layout.
-- Choose **Explore** to visit the orchard, factory, depot, juice bar or office. **Story** returns to the same point in the order.
-- Drag to orbit, pinch or scroll to zoom, or focus the scene and use arrow keys, +, − and Home. Space pauses or resumes the story. Escape closes the computer or leaves the selected location.
-- Sound starts muted. The story starts paused when the device requests reduced motion.
-
-The screens illustrate one possible Bilibi setup. The businesses, records, AI Bot replies and machine readings are fictional. Five minutes of production play in ten seconds. The demo runs in the browser with no credentials, backend, analytics or calls to an AI service.
-
-Three.js renders the campus with WebGL 2. Devices without WebGL use layered Blender renders with a moving truck, conveyor animation and the same live dashboard. Dragging pans these views. The office uses HTML projected onto the three displays. WebGL animates six staff members. The fallback uses stills from the same room and cameras, with the same interactive screens.
+All businesses, staff, numbers, AI replies and actions are examples. The free-flight scene runs concurrent loops so visitors can discover each part of the work at any time. The order story presents the events in sequence. The demo makes no calls to an AI service, requires no credentials and writes no records. **Try Bilibi** opens the [trial](https://try.bilibi.app/) separately.
 
 ## Run locally
 
-With Node.js 22.13+ or 24 and npm installed, run
+Use Node.js 22.13+ or 24 and npm.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. Append `?chapter=office` to open the sales meeting or `?chapter=production` to start inside the plant. Any chapter name in the player works.
+Open the URL printed by Vite. Append `?chapter=office` to fly through the entrance or `?chapter=production` to watch the order in the plant. Use `?place=docks` to start beside the forklift. Other places include `campus`, `orchard`, `plant`, `lab`, `depot`, `cafe`, `office`, `upstairs`, `meeting`, `manager`, `sales`, `operations` and `finance`.
 
 ## Test and serve
 
@@ -47,38 +38,33 @@ npm run build
 npm run preview
 ```
 
-Serve the contents of `dist/` from a static HTTP server. Asset paths are relative. To embed the compact player in a homepage served alongside `/world/`, use
+Serve `dist/` on a static HTTP server. Asset paths are relative. For a homepage with the app under `/world/`, embed the interactive campus with
 
 ```html
 <iframe
-  src="/world/?embed"
-  title="A starfruit juice order in Bilibi"
-  style="border:0;width:100%;aspect-ratio:1"
+  src="/world/?embed&amp;place=campus"
+  title="Explore Grove Beverages in bilibi world"
+  style="border:0;width:100%;aspect-ratio:4/3"
 ></iframe>
 ```
 
+Use `?embed` alone to start with the compact order story. Reduced motion disables ambient animation and camera transitions and starts the story paused.
+
 ## Make it your own
 
-| File                                                                              | What to change                                             |
-| --------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| [story.ts](src/story.ts)                                                          | Chapter timing, inventory, map locations and truck route   |
-| [screens.ts](src/screens.ts) and [computer.ts](src/computer.ts)                   | Bilibi records and computer controls                       |
-| [dashboard.ts](src/dashboard.ts) and [board.ts](src/board.ts)                     | Meter readings, downtime alert and physical monitor        |
-| [sales.ts](src/sales.ts) and [office-screens.ts](src/office-screens.ts)           | Territory targets, reps, customer history and sales review |
-| [office.ts](src/office.ts) and [office.css](src/office.css)                       | Office navigation, follow-up and responsive layout         |
-| [office-model.ts](src/office-model.ts) and [office-staff.ts](src/office-staff.ts) | Furniture, displays and animated staff                     |
-| [office-scene.ts](src/office-scene.ts) and [office-views.ts](src/office-views.ts) | Lighting, cameras and screen projection                    |
-| [world.ts](src/world.ts) and [district.ts](src/district.ts)                       | Site plan, roads and surrounding industrial district       |
-| [factory.ts](src/factory.ts)                                                      | Building shell, tanks and bottling line                    |
-| [buildings.ts](src/buildings.ts) and [workstation.ts](src/workstation.ts)         | Depot, office, juice bar and desk                          |
-| [flora.ts](src/flora.ts)                                                          | Workers, orchard, trees and fruit                          |
-| [vehicles.ts](src/vehicles.ts) and [traffic.ts](src/traffic.ts)                   | Refrigerated truck and passing cars                        |
-| [kit.ts](src/kit.ts)                                                              | Geometry helpers and static batching                       |
-| [scene.ts](src/scene.ts) and [tour.ts](src/tour.ts)                               | Lighting, camera, animation and touch input                |
-| [fallback.ts](src/fallback.ts)                                                    | Camera-matched layers for devices without WebGL            |
+| File                                                                                                               | What to change                                         |
+| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
+| [world.ts](src/world.ts), [buildings.ts](src/buildings.ts), [places.ts](src/places.ts)                             | Campus, buildings and interiors                        |
+| [shift.ts](src/shift.ts), [crew.ts](src/crew.ts), [logistics.ts](src/logistics.ts)                                 | Staff routes, gait, cargo and forklift cycles          |
+| [factory.ts](src/factory.ts), [lab.ts](src/lab.ts), [dashboard.ts](src/dashboard.ts)                               | Enclosed plant, QA and machine telemetry               |
+| [office-model.ts](src/office-model.ts), [office-staff.ts](src/office-staff.ts)                                     | Furniture, office staff and gestures                   |
+| [sales.ts](src/sales.ts), [office-monitors.ts](src/office-monitors.ts), [office-screens.ts](src/office-screens.ts) | Sales scenario, physical monitors and expanded records |
+| [office-walk.ts](src/office-walk.ts), [flight-controls.ts](src/flight-controls.ts)                                 | Movement, map and input                                |
+| [story.ts](src/story.ts), [screens.ts](src/screens.ts), [computer.ts](src/computer.ts)                             | Order timeline and workstation                         |
+| [scene.ts](src/scene.ts), [office-scene.ts](src/office-scene.ts), [office-cpu.ts](src/office-cpu.ts)               | Cameras, lighting and rendering                        |
 
-After changing the campus, desk or office geometry, refresh the matching assets using the [offline render tools](tools/render/). The HTML screens and dashboard update independently.
+Three.js renders the campus with WebGL 2. Without WebGL, free flight uses a software renderer for the same 3D geometry, animation and displays. The optional order story uses layered Blender artwork on those devices. Rebuild those layers using the [offline tools](tools/render/).
 
 ## Licence
 
-[MIT](LICENSE) © 2026 Belimbing Project. [Notices](public/notices.txt) include the licences for Three.js, Lucide, DM Sans and Newsreader.
+[MIT](LICENSE) © 2026 Belimbing Project. See [notices](public/notices.txt) for the Bilibi mark, Three.js, Lucide, DM Sans and Newsreader.

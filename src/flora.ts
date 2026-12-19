@@ -281,6 +281,7 @@ export function orchard(parent: THREE.Group) {
     // Drip supply hose along each planting line.
     box(parent, x + 0.09, 0.044, -0.47, 0.014, 0.014, 8.24, 0x373629)
     for (let i = 0; i < 5; i++) {
+      if (row >= 1 && i === 4) continue
       const z = -3.85 + i * 1.62
       const tree = group(parent, x + r() * 0.055 - 0.03, 0.022, z + r() * 0.1)
       const width = 0.92 + r() * 0.14
@@ -289,7 +290,7 @@ export function orchard(parent: THREE.Group) {
     }
   }
   for (const x of [-3.13, -2.81, -2.49, 1.16, 1.49, 1.82, 2.16]) {
-    harvestBin(parent, x, 3.94 + r() * 0.033, r)
+    harvestBin(parent, x > 0 ? x - 2.8 : x, 3.94 + r() * 0.033, r)
   }
   worker(parent, -2.01, 4.09, 1.41, '#a36a38').position.y = 0.025
   worker(parent, 0.77, 3.89, -2.74, '#405e6b').position.y = 0.025

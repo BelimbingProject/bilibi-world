@@ -11,10 +11,6 @@ import {
   CheckCheck,
   Check,
   CalendarDays,
-  Sprout,
-  Store,
-  Building2,
-  Warehouse,
 } from 'lucide'
 import { chapters, snapshot } from './story.ts'
 import { sunrise, orderValue, rm } from './sales.ts'
@@ -24,7 +20,6 @@ export const icon = (shape: typeof Check, size = 20) =>
   createElement(shape, { width: size, height: size, 'stroke-width': 1.85, 'aria-hidden': 'true' })
     .outerHTML
 export const glyphs = [MessagesSquare, ClipboardList, Boxes, Factory, PackageCheck, Truck, ReceiptText]
-export const places = [Sprout, Factory, Warehouse, Store, Building2]
 const rows = (...items: [string, string][]) =>
   items.map(([k, v]) => `<div class="row"><span>${k}</span><b>${v}</b></div>`).join('')
 const badge = (s: string) => `<span class="badge">${icon(Check, 14)} ${s}</span>`

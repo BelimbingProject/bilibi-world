@@ -6,7 +6,6 @@ import {
   freshReview,
   minimumBottles,
   north,
-  officeAt,
   orderValue,
   regions,
   rooms,
@@ -15,14 +14,38 @@ import {
   territories,
   totals,
 } from '../src/sales.ts'
-import { instrument, projectionText, reviewDetails } from '../src/office-screens.ts'
+import { paintMonitor } from '../src/office-monitors.ts'
+import { projectionText, reviewDetails } from '../src/office-screens.ts'
 import { duration, snapshot } from '../src/story.ts'
 
-test('the sales meeting follows payment and scrubbing can return to the plant', () => {
+function instrument(room, state) {
+  const lines = []
+  const ctx = new Proxy(
+    {
+      fillText(value) {
+        lines.push(value)
+      },
+    },
+    {
+      get(object, key) {
+        return object[key] ?? (() => {})
+      },
+    },
+  )
+  paintMonitor({ width: 960, height: 540, getContext: () => ctx }, room, state)
+  return lines.join(' ')
+}
+
+test('QA, dispatch and finance trace the same fulfilled order independently of the player', () => {
   assert.equal(snapshot(duration).paid, true)
-  assert.equal(officeAt(duration - 0.01), null)
-  assert.deepEqual([duration, 52, 58].map(officeAt), rooms)
-  assert.equal(officeAt(24), null)
+  const state = freshReview()
+  assert.equal(new Set(rooms.map((name) => instrument(name, state))).size, 5)
+  for (const room of ['qa', 'operations', 'finance']) {
+    assert.ok(reviewDetails(room, state).includes(sunrise.id))
+  }
+  assert.match(reviewDetails('qa', state), /SF-0318/)
+  assert.match(instrument('operations', state), /DO-0256/)
+  assert.match(instrument('finance', state), /INV-1042.*Paid.*RM 3,000.*RM 0/)
 })
 
 test('the nine sales reps reconcile to one company total, including Sunrise just once', () => {
@@ -64,7 +87,7 @@ test('the proposed quantity and follow-up are shared without booking a sale', ()
   state.insight = true
   state.bottles = 880
   assert.match(reviewDetails('sales', state), /RM 20 short/)
-  assert.match(instrument('sales', state), /RM 5,280 potential/)
+  assert.match(instrument('sales', state), /Potential reorder · RM 5,280 · 880 bottles/)
   state.scheduled = true
   assert.match(instrument('meeting', state), /Priya · Bayview call today at 11 am/)
   assert.match(instrument('manager', state), /Call assigned to Priya/)

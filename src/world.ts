@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { deliveryRun } from './traffic.ts'
 import { route } from './story.ts'
 import { box, cyl, group, rod } from './kit.ts'
 import { office, shop, warehouse } from './buildings.ts'
@@ -77,7 +78,8 @@ function parking(p: THREE.Group) {
       box(p, sign * 2.16, 0.12, 3.66 + 0.66 * j, 0.109, 0.061, 0.433, '#b5b7b3')
     box(p, sign * 2.64, 0.065, 5.6, 0.28, 0.14, 6.12, '#697248')
     box(p, sign * 2.48, 0.113, 5.6, 0.048, 0.084, 6.12, paint)
-    for (let j = 0; j < 18; j++) bush(p, sign * 2.66, 2.78 + j * 0.33, 0.72 + (j % 3) * 0.08)
+    for (let j = 0; j < 18; j++)
+      if (sign < 0 || j < 4 || j > 6) bush(p, sign * 2.66, 2.78 + j * 0.33, 0.72 + (j % 3) * 0.08)
     for (const z of [3.18, 5.3, 7.74]) tree(p, sign * 2.67, z, z > 6 ? 1.22 : 0.9)
   }
   const paintwork = ['#e6e5df', '#29363d', '#777d7e', '#e9eaed', '#73382c', '#1a252f', '#bbb8b1']
@@ -126,15 +128,17 @@ function outskirts(p: THREE.Group) {
     }
   }
   for (let i = 0; i < 19; i++) {
+    if (i === 14 || i === 15) continue
     const x = -13 + i * 0.522
     cyl(p, x, 0.229, -0.41, 0.017, 0.5, metal, 6)
     rod(p, [x, 0.39, -0.41], [x + 0.52, 0.39, -0.41], 0.012, metal)
     rod(p, [x, 0.21, -0.41], [x + 0.52, 0.21, -0.41], 0.012, metal)
   }
-  for (let i = 0; i < 11; i++) bush(p, -4.21 - 0.739 * i, -0.72, 0.83 + (i % 3) * 0.18)
+  for (let i = 0; i < 11; i++)
+    if (i !== 1 && i !== 2) bush(p, -4.21 - 0.739 * i, -0.72, 0.83 + (i % 3) * 0.18)
 }
 
-export function buildWorld(root: THREE.Group) {
+export function buildWorld(root: THREE.Group, flight = false) {
   layout(root)
   outskirts(root)
   const foreground = group(root, 0, 0, 3)
@@ -142,18 +146,20 @@ export function buildWorld(root: THREE.Group) {
   parking(lot)
   orchard(group(root, -8.24, 0, -5.75))
   const animate = factory(group(root, 0, 0, -4.4))
-  warehouse(group(root, 6.2, 0, -4.4))
-  shop(group(root, -5.55, 0, 4.67))
-  office(group(root, 5.6, 0, 4.67))
-  worker(root, 8.14, -2.38, -1.65, '#d98523').position.y = 0.018
-  worker(root, 5.32, -1.7, 0.86, '#b1bc46').position.y = 0.018
-  worker(root, -5.55, 5.72, 2.41, '#5b707a').position.y = 0.06
-  worker(root, 5.6, 5.83, -1.74, '#2b3843').position.y = 0.06
-  worker(root, -2.13, 2.31, Math.PI, '#d1cec4').position.y = 0.099
+  warehouse(group(root, 6.2, 0, -4.4), flight)
+  shop(group(root, -5.55, 0, 4.67), flight)
+  office(group(root, 5.6, 0, 4.67), flight)
+  if (!flight) {
+    worker(root, 8.14, -2.38, -1.65, '#d98523').position.y = 0.018
+    worker(root, 5.32, -1.7, 0.86, '#b1bc46').position.y = 0.018
+    worker(root, -5.55, 5.72, 2.41, '#5b707a').position.y = 0.06
+    worker(root, 5.6, 5.83, -1.74, '#2b3843').position.y = 0.06
+    worker(root, -2.13, 2.31, Math.PI, '#d1cec4').position.y = 0.099
+  }
   const truck = van(root)
-  return (time: number, story: number) => {
+  return (time: number, story: number, free = false) => {
     animate(time, story)
-    const { x, z, yaw } = route(story)
+    const { x, z, yaw } = free ? deliveryRun(time) : route(story)
     truck.position.x = x
     truck.position.z = z
     truck.rotation.y = yaw

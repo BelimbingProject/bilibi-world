@@ -1,3 +1,4 @@
+import { walkableWarehouse, walkableShop } from './places.ts'
 import * as THREE from 'three'
 import { box, cyl, group, label, logo, rod } from './kit.ts'
 import type { Parent } from './kit.ts'
@@ -209,11 +210,11 @@ function forklift(p: Parent) {
   cyl(p, -0.151, 0.552, 0.061, 0.024, 0.038, '#e68428', 10, 0.017)
 }
 
-function dock(p: Parent, index: number) {
+function dock(p: Parent, index: number, open = false) {
   const floor = index === 3 ? 0 : 0.267
   const opening = 0.88
-  box(p, 0, 0.137, 0, 0.984, 0.272, 0.182, '#7a7870')
-  box(p, 0, floor + 0.447, 0.093, 0.885, 0.892, 0.033, '#172025')
+  if (!open) box(p, 0, 0.137, 0, 0.984, 0.272, 0.182, '#7a7870')
+  if (!open) box(p, 0, floor + 0.447, 0.093, 0.885, 0.892, 0.033, '#172025')
   for (const side of [-1, 1]) {
     box(p, side * 0.432, floor + 0.459, 0.143, 0.068, 0.923, 0.168, '#2e3538')
     box(p, side * 0.428, floor + 0.444, 0.23, 0.01, 0.862, 0.008, '#ced4c9')
@@ -240,21 +241,23 @@ function dock(p: Parent, index: number) {
   if (floor) box(p, 0, 0.255, 0.16, 0.573, 0.034, 0.186, steel)
 }
 
-export function warehouse(parent: THREE.Group) {
+export function warehouse(parent: THREE.Group, flight = false) {
   box(parent, 0, 0.009, 0, 5, 0.018, 6.8, finish('#a5a39d', true))
   const p = group(parent, 0, 0.018, 0)
   for (let i = -2; i <= 2; i++) box(p, i, 0.001, 2.171, 0.008, 0.002, 2.457, '#817f79')
   for (const z of [1.483, 2.487]) box(p, 0, 0.001, z, 4.99, 0.002, 0.006, '#817f79')
   const z = -1.2
-  box(p, -0.05, 1.113, z, 4.892, 2.226, 4.26, finish('#cecdc4'))
+  if (flight) walkableWarehouse(p)
+  else box(p, -0.05, 1.113, z, 4.892, 2.226, 4.26, finish('#cecdc4'))
   // Precast vertical panels, horizontal reveal and a continuous clerestory strip.
   const panes = glazing()
   for (const s of [-1, 1]) {
     const face = group(p, -0.05, 0, z + s * 2.13)
     if (s < 0) face.rotation.y = halfTurn
-    box(face, 0, 0.115, 0, 4.898, 0.23, 0.03, '#878983')
+    if (!flight || s < 0) box(face, 0, 0.115, 0, 4.898, 0.23, 0.03, '#878983')
     for (let i = 1; i < 8; i++)
-      box(face, 4.9 * (i / 8 - 0.5), 1.108, 0.004, 0.013, 2.206, 0.009, '#999c95')
+      if (!flight || s < 0 || i !== 5)
+        box(face, 4.9 * (i / 8 - 0.5), 1.108, 0.004, 0.013, 2.206, 0.009, '#999c95')
     curtain(group(face, 0, 1.702, 0.02), 4.858, 0.289, 16, panes)
     box(face, 0, 1.656, 0.031, 4.898, 0.066, 0.074, '#475b56')
     const side = group(p, s > 0 ? 2.4 : -2.478, 0, z)
@@ -272,18 +275,21 @@ export function warehouse(parent: THREE.Group) {
       for (let i = 0; i < 4; i++) cyl(side, x, 0.229 + i * 0.523, 0.048, 0.027, 0.022, zinc, 8)
     }
   }
-  for (const [i, x] of [-1.77, -0.46, 0.85].entries()) dock(group(p, x, 0, 0.93), i + 1)
+  for (const [i, x] of [-1.77, -0.46, 0.85].entries())
+    dock(group(p, x, 0, 0.93), i + 1, flight && i === 2)
   box(p, 1.932, 0.3, 0.956, 0.343, 0.6, 0.055, black)
   box(p, 1.932, 0.291, 0.986, 0.311, 0.574, 0.013, '#687b76')
   box(p, 1.932, 0.417, 0.998, 0.201, 0.159, 0.014, glass)
   box(p, 1.932, 0.669, 1.097, 0.559, 0.041, 0.38, steel)
   for (let i = 0; i < 8; i++) box(p, 1.927, 0.006, 1.437 + i * 0.237, 0.565, 0.007, 0.037, limestone)
-  for (let i = 0; i < 4; i++) pallet(p, -1.109, 1.283 + i * 0.329, i === 3 ? 2 : 5)
-  for (let i = 0; i < 2; i++) pallet(p, 0.635 + i * 0.347, 1.336, 4)
-  const lift = group(p, 0.66, 0, 2.45)
-  lift.rotation.y = halfTurn + 0.264
-  forklift(lift)
-  pallet(p, -0.007, 2.63, 4)
+  if (!flight) {
+    for (let i = 0; i < 4; i++) pallet(p, -1.109, 1.283 + i * 0.329, i === 3 ? 2 : 5)
+    for (let i = 0; i < 2; i++) pallet(p, 0.635 + i * 0.347, 1.336, 4)
+    const lift = group(p, 0.66, 0, 2.45)
+    lift.rotation.y = halfTurn + 0.264
+    forklift(lift)
+    pallet(p, -0.007, 2.63, 4)
+  }
   // Standing seam deck, translucent rooflights and service plant.
   const roof = group(p, -0.037, 2.223, z)
   box(roof, 0, 0.025, 0, 4.924, 0.05, 4.306, finish('#bdc3c2', true))
@@ -322,7 +328,7 @@ function bistroSet(p: Parent) {
   }
 }
 
-export function shop(parent: THREE.Group) {
+export function shop(parent: THREE.Group, flight = false) {
   box(parent, 0, 0.023, 0, 4.793, 0.046, 3.591, ash)
   const p = group(parent, 0, 0.06, 0)
   for (let i = 0; i < 32; i++)
@@ -338,19 +344,21 @@ export function shop(parent: THREE.Group) {
     )
   const glazingMat = glazing()
   // Stone shell and cedar battens flanking an open pass-through.
-  box(p, 0, 0.522, -0.712, 4.187, 1.044, 1.751, finish('#d4c8b6'))
+  if (flight) walkableShop(p)
+  else box(p, 0, 0.522, -0.712, 4.187, 1.044, 1.751, finish('#d4c8b6'))
   for (const side of [-1, 1]) {
     const wall = group(p, 2.097 * side, 0.052, -0.636)
     wall.rotation.y = rightAngle * side
     curtain(wall, 1.377, 0.799, 4, glazingMat)
-    curtain(group(p, side * 1.448, 0.026, 0.178), 0.879, 0.834, 3, glazingMat)
+    if (!flight || side < 0) curtain(group(p, side * 1.448, 0.026, 0.178), 0.879, 0.834, 3, glazingMat)
     for (let j = 0; j < 6; j++)
       box(p, side * (1.916 + j * 0.037), 0.495, 0.213, 0.022, 0.99, 0.122, cedar)
     for (let j = 0; j < 4; j++)
       box(p, side * (0.888 + j * 0.037), 0.495, 0.213, 0.022, 0.99, 0.122, cedar)
   }
-  box(p, 0, 0.498, 0.188, 1.735, 0.858, 0.04, '#313431')
-  for (let j = 0; j < 12; j++) box(p, 0, 0.285 + j * 0.039, 0.218, 1.736, 0.027, 0.013, '#514436')
+  if (!flight) box(p, 0, 0.498, 0.188, 1.735, 0.858, 0.04, '#313431')
+  if (!flight)
+    for (let j = 0; j < 12; j++) box(p, 0, 0.285 + j * 0.039, 0.218, 1.736, 0.027, 0.013, '#514436')
   box(p, 0, 0.128, 0.354, 1.768, 0.256, 0.36, '#81624a')
   for (let i = 0; i < 40; i++) box(p, (i - 19.5) * 0.044, 0.127, 0.542, 0.031, 0.239, 0.034, '#c39b70')
   box(p, 0, 0.262, 0.353, 1.834, 0.029, 0.477, '#e2ddd1')
@@ -359,11 +367,12 @@ export function shop(parent: THREE.Group) {
     cyl(p, x, 0.58, 0.411, 0.074, 0.085, '#b98559', 16, 0.026)
     cyl(p, x, 0.533, 0.411, 0.068, 0.009, '#ffe8b3', 12)
   }
-  for (const x of [-0.511, 0.512]) {
-    box(p, x, 0.506, 0.243, 0.335, 0.346, 0.032, black)
-    for (let i = 0; i < 6; i++)
-      box(p, x, 0.39 + i * 0.044, 0.261, i % 2 ? 0.213 : 0.268, 0.008, 0.004, limestone)
-  }
+  if (!flight)
+    for (const x of [-0.511, 0.512]) {
+      box(p, x, 0.506, 0.243, 0.335, 0.346, 0.032, black)
+      for (let i = 0; i < 6; i++)
+        box(p, x, 0.39 + i * 0.044, 0.261, i % 2 ? 0.213 : 0.268, 0.008, 0.004, limestone)
+    }
   // Ice well, bottle display and cashier terminal.
   for (const x of [-0.46, 0.541]) {
     box(p, x, 0.298, 0.423, 0.364, 0.045, 0.123, '#6b5040')
@@ -418,7 +427,8 @@ function photovoltaic(p: Parent) {
   for (const x of [-0.764, 0.764]) box(p, x, 0.08, -0.199, 0.035, 0.16, 0.035, zinc)
 }
 
-export function office(parent: THREE.Group) {
+export function office(parent: THREE.Group, walkable = false) {
+  if (walkable) return openOffice(parent)
   box(parent, 0, 0.03, 0, 5.287, 0.06, 3.592, finish('#c6c1b4', true))
   const p = group(parent, 0, 0.06, 0)
   const windows = glazing()
@@ -479,8 +489,11 @@ export function office(parent: THREE.Group) {
   box(p, 0, 0.671, 1.21, 1.105, 0.018, 0.825, cedar)
   for (const x of [-0.456, 0.456]) rod(p, [x, 0.727, 1.564], [x, 0.939, 1.034], 0.007, zinc)
   for (const x of [-1.502, 1.487]) planter(group(p, x, 0, 1.421), 1.671)
-  // Recessed service roof and south-facing PV array.
-  const top = group(p, 0, 1.951, -0.302)
+  serviceRoof(group(p, 0, 1.951, -0.302))
+}
+
+// Recessed service roof and south-facing PV array.
+function serviceRoof(top: THREE.Group) {
   box(top, 0, 0.015, 0, 5.037, 0.03, 2.595, finish('#acaeaa', true))
   for (const s of [-1, 1]) {
     box(top, s * 2.553, 0.055, 0, 0.071, 0.141, 2.735, limestone)
@@ -493,4 +506,177 @@ export function office(parent: THREE.Group) {
   box(top, 1.111, 0.109, -1.078, 1.793, 0.138, 0.148, zinc)
   box(top, 1.36, 0.088, 0.528, 1.547, 0.124, 0.74, zinc)
   for (let i = -2; i <= 2; i++) box(top, 1.36 + i * 0.301, 0.154, 0.528, 0.281, 0.034, 0.69, '#93acb2')
+}
+
+// The detailed ground floor is attached separately in the real-time scene.
+// These dimensions follow its 15.08 by 9.42 metre footprint at 0.305 units/m.
+function openOffice(parent: THREE.Group) {
+  const p = group(parent, 0.0115, 0, -0.3)
+  const glazing = new THREE.MeshStandardMaterial({
+    color: '#739daa',
+    transparent: true,
+    depthWrite: false,
+    opacity: 0.078,
+    roughness: 0.17,
+  })
+  box(p, 0, 0.029, 0, 5.21, 0.058, 3.42, finish('#c6c1b4', true))
+  box(p, 0, 0.071, 0, 4.74, 0.026, 2.953, steel)
+  // Narrow spandrels and glazing outside the existing blinds and frames.
+  for (const side of [-1, 1]) {
+    box(p, 0, 0.177, side * 1.449, 4.65, 0.196, 0.023, limestone)
+    box(p, 0, 0.281, side * 1.451, 4.659, 0.023, 0.037, steel)
+    box(p, 0, 0.622, side * 1.442, 4.61, 0.663, 0.005, glazing)
+    box(p, 0, 0.969, side * 1.455, 4.69, 0.052, 0.06, steel)
+    for (const end of [-1, 1]) box(p, side * 2.304, 0.533, end * 1.424, 0.071, 0.922, 0.079, steel)
+    // Architectural fins on the lower east face and both upper ends.
+    for (let i = -9; i <= 9; i++) {
+      if (side === 1)
+        box(p, 2.36, 0.533, i * 0.145, 0.119, 0.89, 0.022, i % 3 ? cedar : '#b08b62').rotation.y = 0.33
+      if (side === 1 && i >= 5) continue // Leave the landing clear.
+      box(p, side * 2.356, 1.51, i * 0.145, 0.116, 0.861, 0.023, i % 3 ? '#b7956b' : cedar).rotation.y =
+        0.33
+    }
+  }
+
+  // The fascia wraps the slab without closing off the rooms below.
+  for (const y of [1.027, 1.983]) {
+    box(p, 0, y, 0, 4.95, 0.067, 3.089, limestone)
+    for (const side of [-1, 1]) {
+      box(p, 0, y - 0.041, side * 1.485, 4.85, 0.025, 0.058, steel)
+      box(p, side * 2.39, y - 0.041, 0, 0.068, 0.025, 2.917, steel)
+    }
+  }
+  const roof = group(p, 0, 2.017, 0)
+  roof.scale.z = 1.145
+  serviceRoof(roof)
+
+  // Front canopy and two sliding glass leaves parked beside the aisle.
+  const west = group(p, -2.326, 0.085, 0)
+  west.rotation.y = -rightAngle
+  for (const side of [-1, 1]) {
+    box(west, side * 0.886, 0.448, 0, 1.108, 0.906, 0.022, limestone)
+    box(west, side * 0.345, 0.385, 0.019, 0.023, 0.771, 0.037, black)
+    box(west, side * 0.514, 0.38, 0.046, 0.329, 0.743, 0.011, glazing)
+    for (const y of [0.021, 0.756]) box(west, side * 0.514, y, 0.046, 0.328, 0.025, 0.023, steel)
+    box(west, side * 0.514, 0.305, 0.054, 0.324, 0.022, 0.003, silver)
+    box(west, side * 0.36, 0.38, 0.043, 0.013, 0.72, 0.023, black)
+    rod(west, [side * 0.377, 0.245, 0.069], [side * 0.377, 0.415, 0.069], 0.006, steel, 6)
+    for (let i = 0; i < 6; i++)
+      box(west, side * (1.03 + 0.063 * i), 0.442, 0.043, 0.026, 0.864, 0.071, cedar)
+    rod(west, [side * 0.491, 0.797, 0.479], [side * 0.491, 0.917, 0.048], 0.006, steel)
+    planter(group(west, side * 0.983, -0.025, 0.182), 0.61)
+  }
+  box(west, 0, 0.783, 0.264, 1.205, 0.042, 0.56, steel)
+  box(west, 0, 0.757, 0.264, 1.153, 0.012, 0.52, cedar)
+  box(west, 0, 0.744, 0.423, 0.723, 0.012, 0.026, chalk)
+  box(west, 0, -0.014, 0.239, 0.739, 0.027, 0.49, ash)
+  logo(west, -0.803, 0.503, 0.015, 0.113)
+  label(west, -0.803, 0.397, 0.015, 0.354, 0.045, 'BEVERAGES', steel)
+  label(west, 0.784, 0.482, 0.015, 0.423, 0.09, 'OFFICE', steel)
+
+  // The same projecting brand panel and bronze sun screen as the campus view.
+  box(p, 1.236, 1.514, 1.52, 1.66, 1.039, 0.131, limestone)
+  logo(p, 1.236, 1.606, 1.59, 0.284)
+  label(p, 1.236, 1.325, 1.59, 0.802, 0.101, 'BEVERAGES', steel)
+  for (let i = 0; i < 17; i++)
+    box(
+      p,
+      -2.13 + i * 0.105,
+      1.51,
+      1.53,
+      0.032,
+      0.87,
+      0.191,
+      ['#987550', '#b28960', '#ad7954'][i % 3],
+    ).rotation.y = 0.377
+  for (const side of [-1, 1]) planter(group(p, side * 1.27, 0.06, 1.586), 1.56)
+
+  const upper = group(p, 0, 1.061, 0)
+  for (const side of [-1, 1]) {
+    const end = group(upper, side * 2.29, 0, 0)
+    end.rotation.y = side * rightAngle
+    curtain(end, 2.824, 0.87, 9, glazing)
+    const long = group(upper, 0, 0, side * 1.412)
+    long.rotation.y = side < 0 ? halfTurn : 0
+    curtain(long, 4.577, 0.87, 14, glazing)
+  }
+  trainingRoom(upper)
+  fireStairs(p)
+}
+
+// East stairs to the training floor, with stringers and continuous rails.
+function fireStairs(p: THREE.Group) {
+  const step = 1 / 19
+  for (let i = 0; i < 19; i++) {
+    box(p, 2.61, 0.049 + (i + 1) * step, -1.273 + i * 0.107, 0.367, 0.023, 0.113, zinc)
+  }
+  box(p, 2.563, 1.049, 1.023, 0.532, 0.024, 0.621, zinc)
+  for (const x of [2.446, 2.784]) {
+    const z = -1.32
+    for (const i of [0, 6, 12, 19]) {
+      const y = 0.048 + i * step
+      rod(p, [x, y, z + i * 0.107], [x, y + 0.329, z + i * 0.107], 0.008, steel)
+    }
+    for (const y of [0.022, 0.208, 0.377]) {
+      rod(p, [x, y, z], [x, y + 1, z + 19 * 0.107], y < 0.1 ? 0.023 : 0.009, steel)
+      if (x > 2.5) rod(p, [x, y + 1, z + 19 * 0.107], [x, y + 1, 1.326], 0.009, steel)
+    }
+    box(p, x, 0.524, 1.306, 0.038, 1.048, 0.038, steel)
+    rod(p, [x, 1.045, 1.326], [x, 1.377, 1.326], 0.008, steel)
+  }
+  for (const y of [1.208, 1.377]) rod(p, [2.446, y, 1.326], [2.784, y, 1.326], 0.009, steel)
+  box(p, 2.293, 1.45, 1.009, 0.07, 0.782, 0.474, steel)
+  box(p, 2.334, 1.441, 1.009, 0.026, 0.751, 0.39, glass)
+  box(p, 2.348, 1.354, 0.874, 0.018, 0.145, 0.018, silver)
+}
+
+// Lightweight furniture in campus units. The open centre connects the coffee
+// counter and casual seating on the west with the induction tables on the east.
+function trainingRoom(p: THREE.Group) {
+  const timber = '#b99468',
+    green = '#326457'
+  box(p, 0, 0.005, 0, 4.556, 0.01, 2.805, '#b8b2a4')
+  for (const x of [-1.69, -0.62, 0.61, 1.65]) {
+    box(p, x, 0.84, 0, 0.047, 0.026, 2.18, steel)
+    box(p, x, 0.822, 0, 0.039, 0.012, 2.165, chalk)
+  }
+  const board = group(p, 2.235, 0.509, -0.292)
+  board.rotation.y = -rightAngle
+  box(board, 0, 0, 0, 1.38, 0.687, 0.063, steel)
+  box(board, 0, 0, 0.036, 1.338, 0.642, 0.014, chalk)
+  logo(board, 0, 0.091, 0.047, 0.183)
+  label(board, 0, -0.116, 0.047, 0.919, 0.087, 'TEAM INDUCTION', green)
+  box(p, 2.157, 0.122, -0.29, 0.223, 0.228, 1.462, timber)
+  for (const x of [0.343, 1.145]) {
+    for (const z of [-0.736, 0.148]) {
+      box(p, x, 0.23, z, 0.345, 0.022, 0.82, timber)
+      for (const s of [-1, 1]) {
+        box(p, x, 0.118, z + s * 0.349, 0.26, 0.218, 0.022, steel)
+        const chair = group(p, x - 0.242, 0.01, z + s * 0.212)
+        for (const f of [-1, 1]) box(chair, 0, 0.073, f * 0.052, 0.102, 0.145, 0.012, steel)
+        box(chair, 0, 0.15, 0, 0.138, 0.028, 0.141, green, 0.008)
+        box(chair, -0.063, 0.211, 0, 0.021, 0.119, 0.139, green, 0.008)
+        box(p, x, 0.245, z + s * 0.212, 0.084, 0.006, 0.072, chalk)
+      }
+    }
+  }
+
+  box(p, -2.116, 0.15, 0, 0.285, 0.28, 2.21, '#45635e')
+  box(p, -2.113, 0.296, 0, 0.308, 0.025, 2.253, chalk)
+  for (let i = -4; i <= 4; i++) box(p, -1.962, 0.151, i * 0.242, 0.025, 0.26, 0.231, timber)
+  box(p, -2.077, 0.386, -0.338, 0.145, 0.156, 0.162, steel)
+  box(p, -1.998, 0.38, -0.338, 0.017, 0.089, 0.12, black)
+  for (const z of [-0.28, 0.16, 0.215, 0.27]) cyl(p, -2.03, 0.334, z, 0.019, 0.049, chalk, 8)
+  const lounge = group(p, -1.185, 0.012, 0.109)
+  box(lounge, 0, 0.005, 0, 1.155, 0.009, 1.812, '#7a8b83')
+  for (const s of [-1, 1]) {
+    const sofa = group(lounge, 0, 0, s * 0.628)
+    box(sofa, 0, 0.078, 0, 0.85, 0.122, 0.272, '#48696a', 0.018)
+    box(sofa, 0, 0.187, s * 0.116, 0.851, 0.174, 0.065, green, 0.024)
+    for (const f of [-1, 1])
+      box(sofa, f * 0.203, 0.165, -s * 0.023, 0.394, 0.059, 0.204, '#63837c', 0.016)
+  }
+  cyl(lounge, 0, 0.076, 0, 0.044, 0.142, steel, 10)
+  cyl(lounge, 0, 0.144, 0, 0.246, 0.025, timber, 20)
+  for (const z of [-0.1, 0, 0.11]) cyl(lounge, 0.072, 0.181, z, 0.021, 0.047, chalk, 8)
 }

@@ -96,8 +96,7 @@ nav,
   gap: 10px;
 }
 nav button,
-#zoom button,
-#back {
+#zoom button {
   height: 44px;
   min-width: 44px;
   background: #fffffff2;
@@ -108,18 +107,12 @@ nav button,
   font-size: 14px;
 }
 nav button:hover,
-#zoom button:hover,
-#back:hover {
+#zoom button:hover {
   background: #e5f2ec;
   border-color: #a8c3b8;
 }
-#explore,
-#back {
+#explore {
   padding: 0 18px;
-}
-#explore[aria-pressed='true'] {
-  background: var(--ink);
-  color: white;
 }
 main {
   display: flex;
@@ -210,39 +203,6 @@ main {
 }
 #zoom button:hover {
   background: #edf4ef;
-}
-#pins {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 3;
-}
-#pins button {
-  pointer-events: auto;
-  position: absolute;
-  transform: translate(-50%, -100%);
-  background: white;
-  border: 1px solid #203f2820;
-  font-size: 14px;
-  letter-spacing: -0.01em;
-  font-weight: 700;
-  box-shadow: 0 5px 16px #11362130;
-  border-radius: 8px;
-  gap: 6px;
-  padding: 9px 14px;
-  white-space: nowrap;
-}
-#pins button:after {
-  content: '';
-  position: absolute;
-  bottom: -5px;
-  background: inherit;
-  transform: rotate(45deg);
-  width: 11px;
-  height: 11px;
-}
-#pins button:hover {
-  background: var(--green);
 }
 #caption {
   position: absolute;
@@ -729,25 +689,6 @@ footer {
   width: 38px;
   border-radius: 50%;
 }
-#legend {
-  display: none;
-}
-.exploring:not(.selected) #caption,
-.exploring #player {
-  display: none;
-}
-.exploring #legend {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 14px;
-  gap: 7px;
-  color: #435e4e;
-  height: 48px;
-}
-.exploring #legend span {
-  margin: 0 6px;
-}
 .embed header,
 .embed footer,
 .embed #zoom {
@@ -874,18 +815,6 @@ footer {
   }
   #view-caption {
     left: 9px;
-  }
-  #pins button {
-    font-size: 12px;
-    padding: 7px 9px;
-    gap: 3px;
-  }
-  #legend svg,
-  #legend span {
-    display: none;
-  }
-  .exploring #legend {
-    font-size: 13px;
   }
   footer {
     padding: 6px 3% max(8px, env(safe-area-inset-bottom));

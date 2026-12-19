@@ -2,7 +2,6 @@ import { layers } from './fallback.ts'
 import * as T from 'three'
 import { buildWorld } from './world.ts'
 import { batch } from './kit.ts'
-import { locations } from './story.ts'
 import { district } from './district.ts'
 import { traffic } from './traffic.ts'
 import { board } from './board.ts'
@@ -12,7 +11,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 const clamp = T.MathUtils.clamp
 const center = new T.Vector3(0, 0.7, 0)
 
-export function mount(el: HTMLElement, pins: HTMLElement[], reduced: boolean) {
+export function mount(el: HTMLElement, reduced: boolean) {
   const canvas = document.createElement('canvas')
   const poster = el.querySelector('img')!
   let renderer: T.WebGLRenderer | undefined
@@ -29,6 +28,46 @@ export function mount(el: HTMLElement, pins: HTMLElement[], reduced: boolean) {
   const monitor = board(world)
   const sun = new T.DirectionalLight(0xffead1, 2.85)
   const ctx = canvas.getContext('webgl2', { alpha: true, antialias: true })
+  function buildCampus() {
+    if (animate) return
+    animate = buildWorld(world, true)
+    district(world)
+    cars = traffic(world)
+    world.traverse((o) => {
+      if (o.userData.shell) hall = o
+    })
+    if (hall instanceof T.Group) batch(hall)
+    batch(world)
+    // Each rigid vehicle stays movable as a single batch.
+    world.children
+      .filter((c) => c.userData.dynamic && c instanceof T.Group)
+      .forEach((c) => batch(c as T.Group))
+  }
+  function campus() {
+    buildCampus()
+    let lineTime = 15
+    return {
+      world,
+      monitor,
+      lineTime: () => lineTime,
+      restore() {
+        scene.add(world)
+        world.position.set(0, 0, 0)
+        world.scale.setScalar(1)
+        world.rotation.set(0, 0, 0)
+        world.updateMatrixWorld()
+      },
+      tick(time: number) {
+        const t = 15 + (time % 10)
+        animate!(time, t, true)
+        cars!(time)
+        if (hall) hall.visible = true
+        monitor.mount.visible = true
+        lineTime = Math.floor(t * 5) / 5
+        monitor.draw(lineTime)
+      },
+    }
+  }
   if (ctx) {
     renderer = new T.WebGLRenderer({ canvas, context: ctx, alpha: true, antialias: true })
     renderer.shadowMap.enabled = true
@@ -60,18 +99,7 @@ export function mount(el: HTMLElement, pins: HTMLElement[], reduced: boolean) {
       panelLights.add(lamp)
     }
     scene.add(panelLights)
-    animate = buildWorld(world)
-    district(world)
-    cars = traffic(world)
-    world.traverse((o) => {
-      if (o.userData.shell) hall = o
-    })
-    if (hall instanceof T.Group) batch(hall)
-    batch(world)
-    // Each rigid vehicle stays movable as a single batch.
-    world.children
-      .filter((c) => c.userData.dynamic && c instanceof T.Group)
-      .forEach((c) => batch(c as T.Group))
+    buildCampus()
     el.prepend(canvas)
     canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault()
@@ -124,12 +152,6 @@ export function mount(el: HTMLElement, pins: HTMLElement[], reduced: boolean) {
     dirty = true
     userView = false
     Object.assign(target, home)
-  }
-  function focus(index: number) {
-    const l = locations[index]
-    reset()
-    Object.assign(target, { zoom: 2.15, x: l.x * 0.94, z: l.z * 0.94, y: 0.95 })
-    userView = true
   }
   function magnify(factor: number) {
     if (inside) {
@@ -288,10 +310,9 @@ export function mount(el: HTMLElement, pins: HTMLElement[], reduced: boolean) {
     lastStory = -1,
     shadowAt = -1,
     posterVisible = true
-  const point = new T.Vector3()
-  function render(time: number, story: number, dt: number, tour: boolean, selected: number) {
+  function render(time: number, story: number, dt: number) {
     if (!width || !height) return
-    const production = story >= 15 && story < 25 && (tour || selected === 1)
+    const production = story >= 15 && story < 25
     if (!production) override = undefined
     const indoorView = production && (override ?? true)
     if (indoorView !== inside) {
@@ -310,14 +331,14 @@ export function mount(el: HTMLElement, pins: HTMLElement[], reduced: boolean) {
       }
     }
     if (!userView) {
-      const shotTarget = tour ? shot(story, isFlat(), cutaway, reduced) : home
+      const shotTarget = shot(story, isFlat(), cutaway, reduced)
       Object.assign(target, shotTarget)
       if (isFlat() || reduced) {
         target.angle = homeAngle
         target.pitch = homePitch
       }
     }
-    const ease = reduced ? 1 : 1 - Math.exp(-dt * (pointers.size ? 32 : tour && !userView ? 2.8 : 6))
+    const ease = reduced ? 1 : 1 - Math.exp(-dt * (pointers.size ? 32 : !userView ? 2.8 : 6))
     const approach = (a: number, b: number) => {
       if (a === b) return a
       dirty = true
@@ -423,39 +444,32 @@ export function mount(el: HTMLElement, pins: HTMLElement[], reduced: boolean) {
       posterVisible = false
       poster.hidden = true
     }
-    if (!tour && selected === -1)
-      pins.forEach((pin, i) => {
-        const { x, y, z } = locations[i]
-        let px, py
-        if (isFlat()) {
-          px = width / 2 + dx + (x * Math.cos(homeAngle) - z * Math.sin(homeAngle)) * scale * zoom
-          py =
-            height / 2 +
-            dy +
-            ((0.7 - y) * Math.cos(homePitch) +
-              (x * Math.sin(homeAngle) + z * Math.cos(homeAngle)) * Math.sin(homePitch)) *
-              scale *
-              zoom
-        } else {
-          point.set(x, y, z).project(camera)
-          px = ((1 + point.x) * width) / 2
-          py = ((1 - point.y) * height) / 2
-        }
-        pin.style.left = clamp(px, 49, width - 49) + 'px'
-        pin.style.top = clamp(py, 48, height - 12) + 'px'
-      })
     lastTime = time
     lastStory = story
     dirty = false
   }
   return {
     reset,
-    focus,
     magnify,
     render,
     flat: isFlat(),
     renderer,
     environment: scene.environment,
+    campus,
+    snapshotCamera() {
+      if (!isFlat() && camera.position.length() > 0) {
+        const c = inside ? interiorCamera : camera
+        return {
+          position: c.position.clone(),
+          direction: c.getWorldDirection(new T.Vector3()),
+          fov: c.getEffectiveFOV(),
+        }
+      }
+      const position = new T.Vector3()
+        .setFromSphericalCoords(radius / zoom, Math.PI / 2 - pitch, angle)
+        .add(current)
+      return { position, direction: current.clone().sub(position).normalize(), fov: camera.fov }
+    },
     refresh() {
       dirty = true
       shadowAt = -1

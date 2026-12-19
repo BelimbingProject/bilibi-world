@@ -1,7 +1,7 @@
 {
   "name": "bilibi-world",
   "version": "1.0.0",
-  "description": "Inside a 3D juice bottling plant. Follow one order through Bilibi.",
+  "description": "Explore a working 3D juice plant and follow an order through Bilibi.",
   "scripts": {
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "dev": "vite",

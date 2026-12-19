@@ -1,6 +1,8 @@
 MIT License
 
 Copyright (c) 2026 Belimbing Project
+Bilibi symbol (bilibi.svg) copyright (c) 2026 Belimbing App
+Source https://github.com/BelimbingProject/bilibi/blob/main/apps/base/ui/assets/static/favicon.svg
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

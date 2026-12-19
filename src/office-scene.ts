@@ -1,157 +1,364 @@
 import * as T from 'three'
 import { batch } from './kit.ts'
 import { officeViews } from './office-views.ts'
-import type { Room } from './sales.ts'
+import { rooms } from './sales.ts'
+import type { Room, Review } from './sales.ts'
+import type { Pose } from './office-walk.ts'
+import type { mount } from './scene.ts'
+import { clamp, local, unit, facing } from './office-walk.ts'
+type View = ReturnType<typeof mount>
 
-// The offline Cycles views and the real-time perspective camera share a gate.
-// Project the actual HTML instrument onto the glass, so its text remains
-// crisp and its hit area follows the corners of the 3D display.
-export const screenWidth = 1152,
-  screenHeight = 648
-export function pose(room: Room, phase = 0) {
-  const view = officeViews[room]
-  const vfov = T.MathUtils.radToDeg(
-    2 * Math.atan((Math.tan(T.MathUtils.degToRad(view.fov / 2)) * 9) / 16),
-  )
-  const cam = new T.PerspectiveCamera(vfov, 16 / 9, 0.018, 32)
-  cam.position.set(...view.eye)
-  cam.position.x += phase * (room === 'meeting' ? 0.14 : 0.032)
-  cam.lookAt(...view.target)
-  cam.updateMatrixWorld()
-  return cam
-}
-export function projection(room: Room, camera: T.PerspectiveCamera) {
-  const { center, width } = officeViews[room]
-  const u = width / screenWidth
-  const m = new T.Matrix4().makeScale(u, -u, 1)
-  m.setPosition(center[0] - width / 2, center[1] + (width * 9) / 32, center[2])
-  m.premultiply(camera.matrixWorldInverse).premultiply(camera.projectionMatrix)
-  const e = m.elements,
-    denom = e[15]
-  for (let i = 0; i <= 12; i += 4) {
-    e[i] = (screenWidth * (e[i] + e[i + 3])) / (2 * denom)
-    e[i + 1] = (screenHeight * (e[i + 3] - e[i + 1])) / (2 * denom)
-    e[i + 2] = 0
-    e[i + 3] /= denom
+export function placeCamera(camera: T.PerspectiveCamera, pose: Pose, aspect: number) {
+  camera.position.set(pose.x, pose.y, pose.z)
+  camera.rotation.set(pose.pitch, -pose.yaw, 0, 'YXZ')
+  if (aspect !== camera.aspect || !camera.userData.walk || camera.userData.fov !== pose.fov) {
+    camera.userData.fov = pose.fov
+    camera.userData.walk = true
+    camera.aspect = aspect
+    // Preserve a useful horizontal field of view on portrait screens.
+    camera.fov = flightFov(aspect) + (pose.fov ?? 0)
+    camera.updateProjectionMatrix()
   }
-  e.splice(8, 4, 0, 0, 1, 0)
-  return e
+  camera.updateMatrixWorld()
 }
 
-async function buildRoom(env: T.Texture | null) {
-  const { officeModel } = await import('./office-model.ts')
-  const scene = new T.Scene()
-  scene.environment = env
-  scene.environmentIntensity = 0.3
-  scene.background = new T.Color(0xdbe7e7)
-  const root = new T.Group()
-  scene.add(root)
-  const stage = officeModel(root)
-  batch(root)
-  scene.add(new T.HemisphereLight(0xeaf2ff, 0xf2d6b9, 1.57))
-  const sun = new T.DirectionalLight(0xffefd2, 2.35)
-  sun.position.set(-8, 3.75, 2.75)
-  Object.assign(sun.shadow.camera, { left: -7.5, right: 7.5, top: 7, bottom: -7, near: 0.1, far: 25 })
+const flightFov = (aspect: number) => clamp(T.MathUtils.radToDeg(2 * Math.atan(1.015 / aspect)), 52, 103)
+function lightRoom(scene: T.Scene, shiftRoot: T.Group) {
+  scene.add(new T.HemisphereLight(0xf1f6ff, 0xf2d6b9, 1.7))
+  const sun = new T.DirectionalLight(0xffefd2, 2.15)
+  sun.position.set(24, 39, 32)
+  Object.assign(sun.shadow.camera, { left: -38, right: 38, top: 36, bottom: -36, near: 1, far: 120 })
   sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.mapSize.set(2048, 2048)
-  sun.shadow.bias = -0.000085
-  sun.shadow.normalBias = 0.007
+  sun.shadow.bias = -0.00009
+  sun.shadow.normalBias = 0.006
   sun.shadow.radius = 2
   sun.castShadow = true
   scene.add(sun)
-  for (const x of [-2.45, 2.45]) {
-    for (const z of [-3.3, 1.82]) {
-      const light = new T.PointLight(0xfff9ee, 4.1, 6)
+  for (const x of [-2.1, 2.1]) {
+    for (const z of [-3.3, 1.2, 4.6, 7.7]) {
+      const light = new T.PointLight(0xfff9ee, 3.8, 5.2)
       light.position.set(x, 2.73, z)
       scene.add(light)
     }
   }
-  return { scene, tick: stage.tick }
+  for (const x of [-2.4, 0, 2.4]) {
+    const lamp = new T.PointLight(0xf6fbff, 24, 14)
+    const p = local(x, 1.86, -3.24)
+    lamp.position.set(p.x, p.y, p.z)
+    scene.add(lamp)
+  }
+  // Soft contact at chair feet and under furniture where daylight is occluded.
+  const image = document.createElement('canvas')
+  image.width = image.height = 128
+  const ctx = image.getContext('2d')!
+  const fade = ctx.createRadialGradient(64, 64, 4, 64, 64, 64)
+  fade.addColorStop(0, '#26190985')
+  fade.addColorStop(0.55, '#26190949')
+  fade.addColorStop(1, '#26190900')
+  ctx.fillStyle = fade
+  ctx.fillRect(0, 0, 128, 128)
+  const material = new T.MeshBasicMaterial({
+    map: new T.CanvasTexture(image),
+    transparent: true,
+    depthWrite: false,
+  })
+  const plane = new T.PlaneGeometry(1, 1)
+  function contact(x: number, z: number, w: number, d: number, parent: T.Object3D = scene) {
+    const mesh = new T.Mesh(plane, material)
+    mesh.rotation.x = -Math.PI / 2
+    mesh.position.set(x, 0.005, z)
+    mesh.scale.set(w, d, 1)
+    mesh.userData.contact = true
+    parent.add(mesh)
+  }
+  // Keep these soft shadows under feet and tyres as they move. They are
+  // useful under the roof, where the directional sun is completely blocked.
+  const actors: T.Object3D[] = []
+  shiftRoot.traverse((object) => {
+    if (object.userData.footprint) actors.push(object)
+  })
+  for (const actor of actors) {
+    const [width, depth, z] = actor.userData.footprint
+    contact(0, z, width, depth, actor)
+  }
+  contact(0, -2.95, 3.7, 5.1)
+  for (const side of [-1, 1]) {
+    for (const z of [1.2, 4.6]) {
+      contact(side * 2.05, z, 3.6, 1.8)
+      contact(side * 2.17, z + 0.74, 1.2, 1.2)
+    }
+    for (const z of [-2.35, -3.55]) contact(side * 1.05, z, 1.3, 1.25)
+  }
 }
 
-export function officeScene(
-  renderer: T.WebGLRenderer | undefined,
-  environment: T.Texture | null,
-  reduced: boolean,
-) {
-  const frame = document.getElementById('room-frame')!
-  const gate = document.getElementById('room-gate')!
-  const glass = document.getElementById('room-glass')!
-  const photo = document.getElementById('room-photo') as HTMLImageElement
-  const viewport = document.getElementById('viewport')!
-  let space: Awaited<ReturnType<typeof buildRoom>> | undefined
-  let current: Room | null = null
-  let previous = -1
-  let loaded = false
-  let dirty = true
-  const canvas = renderer?.domElement
-  function layout() {
-    const width = frame.clientWidth
-    if (!width) return
-    gate.style.transform = 'scale(' + width / screenWidth + ')'
-    if (renderer && canvas?.parentElement === frame) {
-      renderer.setSize(Math.min(1600, width), (Math.min(1600, width) * 9) / 16, false)
+async function buildRoom(view: View, state: Review) {
+  const [{ officeModel }, { paintMonitor }, { shift }] = await Promise.all([
+    import('./office-model.ts'),
+    import('./office-monitors.ts'),
+    import('./shift.ts'),
+  ])
+  const scene = new T.Scene()
+  scene.environment = view.environment
+  scene.environmentIntensity = 0.28
+  scene.background = new T.Color(0xe3edf0)
+  scene.fog = new T.Fog(0xe6efef, 57, 180)
+  const root = new T.Group()
+  scene.add(root)
+  const model = officeModel(root)
+  const labels = rooms.map((name) => {
+    const surface = document.createElement('canvas')
+    surface.width = 960
+    surface.height = 540
+    const map = new T.CanvasTexture(surface)
+    map.colorSpace = T.SRGBColorSpace
+    map.anisotropy = 4
+    const material = model[name].material
+    material.color.set(0xffffff)
+    material.map = map
+    return () => {
+      paintMonitor(surface, name, state)
+      map.needsUpdate = true
     }
+  })
+  const refresh = () => labels.forEach((draw) => draw())
+  refresh()
+  batch(root)
+  root.updateMatrixWorld()
+  const campus = view.campus()
+  const outside = new T.Group()
+  outside.userData.campus = true
+  outside.scale.setScalar(1 / unit)
+  outside.rotation.y = Math.PI / 2
+  const origin = local(0, 0, 0)
+  outside.position.set(origin.x, origin.y, origin.z)
+  root.add(outside)
+  const activity = shift(outside)
+  lightRoom(scene, outside)
+  const attach = () => {
+    outside.add(campus.world)
+    campus.tick(0)
+    root.updateMatrixWorld()
+  }
+  return { scene, root, model, refresh, campus, attach, activity }
+}
+
+export function officeScene(view: View, reduced: boolean, state: Review) {
+  const renderer = view.renderer
+  const frame = document.getElementById('room-frame')!
+  const loading = document.getElementById('office-loading')!
+  const viewport = document.getElementById('viewport')!
+  const camera = new T.PerspectiveCamera(58, 1, 0.043, 600)
+  const cpuCanvas = document.createElement('canvas')
+  const gl = renderer?.domElement
+  let cpu: ReturnType<typeof import('./office-cpu.ts').softwareOffice> | undefined
+  let space: Awaited<ReturnType<typeof buildRoom>> | undefined
+  let loadingRoom = false,
+    loadingCpu = false,
+    active = false,
+    dirty = true,
+    elapsed = 0,
+    last = -1
+  let width = 0,
+    height = 0
+  const ray = new T.Raycaster()
+  const floor = new T.Plane(new T.Vector3(0, 1, 0), 0)
+  function fail() {
+    loading.hidden = false
+    loading.textContent = 'The campus could not load. Reload to try again.'
+    loadingRoom = false
+    loadingCpu = false
+  }
+  function software() {
+    if (cpu || !space || loadingCpu) return
+    loadingCpu = true
+    const { root } = space
+    import('./office-cpu.ts')
+      .then(({ softwareOffice }) => {
+        if (!active) {
+          loadingCpu = false
+          return
+        }
+        root.updateMatrixWorld()
+        cpu = softwareOffice(cpuCanvas, root)
+        dirty = true
+      })
+      .catch(fail)
+  }
+  let inMotion = false,
+    stillFor = 0
+  // The CPU viewer draws fewer pixels during motion and resolves detail once
+  // the visitor stops, so the workstation text stays readable at rest.
+  function resizeCPU() {
+    const budget = inMotion ? 220000 : 1050000
+    const scale = Math.min(1.6, Math.sqrt(budget / (width * height)), 1500 / Math.max(width, height))
+    cpuCanvas.width = Math.round(width * scale)
+    cpuCanvas.height = Math.round(height * scale)
     dirty = true
   }
-  new ResizeObserver(layout).observe(frame)
-  function preload() {
-    if (loaded) return
-    loaded = true
-    if (renderer) {
-      buildRoom(environment)
-        .then((result) => {
-          space = result
+  function resize() {
+    width = frame.clientWidth
+    height = frame.clientHeight
+    if (!active || !width || !height) return
+    if (renderer && gl?.parentElement === frame) {
+      const factor = Math.min(1, 1560 / Math.max(width, height))
+      renderer.setSize(width * factor, height * factor, false)
+    }
+    resizeCPU()
+  }
+  new ResizeObserver(resize).observe(frame)
+  function enter() {
+    active = true
+    space?.attach()
+    if (space && (!renderer || gl?.hidden)) software()
+    dirty = true
+    resize()
+    if (!loadingRoom && !space) {
+      loadingRoom = true
+      loading.textContent = 'Loading the campus…'
+      buildRoom(view, state)
+        .then((value) => {
+          space = value
+          if (!active) return
+          space.attach()
+          if (!renderer || gl?.hidden) software()
           dirty = true
         })
-        .catch(() => {
-          /* retain the rendered room */
-        })
-    }
-    for (const name of Object.keys(officeViews)) {
-      const still = new Image()
-      still.src = './' + name + '.webp'
+        .catch(fail)
     }
   }
   function leave() {
-    current = null
-    if (canvas?.parentElement === frame && renderer) {
-      viewport.prepend(canvas)
+    active = false
+    space?.campus.restore()
+    if (gl?.parentElement === frame && renderer) {
+      viewport.prepend(gl)
       renderer.setSize(viewport.clientWidth, viewport.clientHeight, false)
       renderer.shadowMap.needsUpdate = true
     }
   }
-  function render(room: Room, time: number) {
-    preload()
-    const change = current !== room
-    if (change) {
-      photo.src = './' + room + '.webp'
-      current = room
-      layout()
+  const previous = new T.Matrix4()
+  function render(p: Pose, dt: number) {
+    if (!space || !active || !width || !height) return
+    if (!reduced) elapsed += dt
+    const useGL = renderer && gl && !gl.hidden
+    if (!useGL && !cpu) {
+      software()
+      return
     }
-    const live = !!space && !!renderer && !canvas?.hidden
-    if (live && canvas && canvas.parentElement !== frame) {
-      frame.insertBefore(canvas, gate)
-      layout()
+    const canvas = useGL ? gl : cpuCanvas
+    if (canvas.parentElement !== frame || canvas.hidden) {
+      canvas.hidden = false
+      if (useGL) cpuCanvas.remove()
+      frame.append(canvas)
+      resize()
     }
-    if (!dirty && !change && (!live || reduced || time === previous)) return
-    const phase = live && !reduced ? Math.sin(time * 0.37) : 0
-    const camera = pose(room, phase)
-    if (live && space && renderer) {
-      space.tick(reduced ? 0 : time)
-      renderer.shadowMap.needsUpdate =
-        dirty || change || Math.floor(time * 8) !== Math.floor(previous * 8)
+    placeCamera(camera, p, width / height)
+    const changed = !previous.equals(camera.matrixWorld)
+    if (!useGL) {
+      stillFor = changed ? 0 : stillFor + dt
+      if (inMotion !== stillFor < 0.16) {
+        inMotion = !inMotion
+        resizeCPU()
+      }
+    }
+    if (!changed && !dirty && (reduced || elapsed - last < 1 / (useGL ? 30 : 18))) return
+    previous.copy(camera.matrixWorld)
+    space.model.tick(elapsed)
+    space.campus.tick(elapsed)
+    space.activity.tick(elapsed)
+    space.root.updateMatrixWorld()
+    if (useGL) {
+      renderer.shadowMap.needsUpdate = dirty || Math.floor(elapsed * 8) !== Math.floor(last * 8)
       renderer.render(space.scene, camera)
-    }
-    glass.style.transform = 'matrix3d(' + projection(room, camera).join(',') + ')'
+    } else cpu!.render(camera)
+    last = elapsed
     dirty = false
-    previous = time
+    loading.hidden = true
   }
-  canvas?.addEventListener('webglcontextlost', () => {
+  function target(x: number, y: number, hover = false) {
+    if (!space) return
+    ray.setFromCamera(new T.Vector2(x, y), camera)
+    // Only a visible panel can open a record, never the back of a monitor
+    // or a display concealed by another person.
+    ray.far = 18
+    const panel = ray.intersectObjects(
+      [...rooms.map((r) => space!.model[r]), space.campus.monitor.display, space.activity.display],
+      false,
+    )[0]
+    if (panel) {
+      const room: Room | 'board' | 'qa' =
+        panel.object === space.campus.monitor.display ? 'board' : panel.object.userData.display
+      if (hover) return { room }
+      ray.far = panel.distance + 0.003
+      const hit = ray.intersectObject(space.root)[0]
+      if (hit?.object === panel.object) return { room }
+    }
+    if (hover) return
+    const aim = ray.ray.intersectPlane(floor, new T.Vector3())
+    const reach = clamp(camera.position.y * 3.5, 4, 88)
+    const point =
+      aim && camera.position.distanceTo(aim) < reach ? aim : ray.ray.at(reach, new T.Vector3())
+    return { point: { x: clamp(point.x, -96, 96), z: clamp(point.z, -96, 96) } }
+  }
+  function nearby(): Room | 'board' | 'qa' | undefined {
+    if (!space) return
+    const v = new T.Vector3()
+    let best = 1,
+      room: Room | undefined
+    for (const name of rooms) {
+      v.set(...officeViews[name].center)
+      if (
+        camera.position.y > 2.98 ||
+        camera.position.z <= v.z ||
+        camera.position.distanceTo(v) > (name === 'meeting' ? 5.8 : 2.48)
+      )
+        continue
+      v.project(camera)
+      const d = Math.hypot(v.x, v.y)
+      if (v.z < 1 && d < best) {
+        best = d
+        room = name
+      }
+    }
+    for (const [display, name] of [
+      [space.activity.display, 'qa'],
+      [space.campus.monitor.display, 'board'],
+    ] as const) {
+      display.getWorldPosition(v)
+      if (camera.position.distanceTo(v) > (name === 'board' ? 10 : 8.7)) continue
+      v.project(camera)
+      if (v.z < 1 && Math.hypot(v.x, v.y) < 0.98) return name
+    }
+    return room
+  }
+  function refresh() {
+    space?.refresh()
+    dirty = true
+  }
+  gl?.addEventListener('webglcontextlost', () => {
+    if (active) software()
     dirty = true
   })
-  canvas?.addEventListener('webglcontextrestored', () => {
+  gl?.addEventListener('webglcontextrestored', () => {
     dirty = true
   })
-  return { render, leave, preload }
+  function start() {
+    const { position: p, direction: d, fov } = view.snapshotCamera()
+    return {
+      ...facing(p.x, p.y, p.z, p.x + d.x, p.y + d.y, p.z + d.z),
+      fov: fov - flightFov(frame.clientWidth / frame.clientHeight),
+    }
+  }
+  const ready = () => !!space && !!((gl && !gl.hidden) || cpu)
+  return {
+    enter,
+    leave,
+    render,
+    target,
+    nearby,
+    refresh,
+    start,
+    ready,
+    lineTime: () => space?.campus.lineTime() ?? 15,
+  }
 }

@@ -17,50 +17,10 @@ import {
 } from './sales.ts'
 import type { Room, Review } from './sales.ts'
 
-// The wide layouts below are projected onto the actual glass. A visitor
-// opening one sees the same figures in a keyboard-accessible, reflowing view.
 // Leave room beyond the target marker to compare territories over 100%.
 const bar = (ratio: number) =>
   `<i class="sales-track"><i style="width:${Math.min(100, ratio / 1.1)}%"></i></i>`
 const status = (value: number) => (value < 0 ? 'behind' : 'ahead')
-export function instrument(room: Room, state: Review) {
-  const { region, scheduled } = state
-  const title = { meeting: 'Monthly sales', manager: region + ' team', sales: 'My accounts' }[room]
-  const top = `<div class="instrument-top"><b>bilibi</b> ${title}<span>Grove Beverages</span></div>`
-  if (room === 'meeting') {
-    return (
-      top +
-      `<div class="instrument-body">
-      <p class="screen-figure">${rm(company.booked)} <span>of ${rm(company.target)}</span></p>
-      ${regions
-        .map((r) => {
-          const t = totals(territories[r])
-          return `<div class="instrument-bar ${status(t.variance)}"><b>${r}</b>${bar(t.attainment)}<strong>${pct(t.attainment)}</strong></div>`
-        })
-        .join('')}
-      <div class="instrument-note">${scheduled ? 'Priya · Bayview call today at 11 am' : 'North · ' + rm(-north.variance) + ' to target'}</div></div>`
-    )
-  }
-  if (room === 'manager') {
-    const team = territories[region]
-    const score = totals(team)
-    return (
-      top +
-      `<div class="instrument-body"><p class="screen-figure">${rm(score.booked)} <span>of ${rm(score.target)}</span></p>
-    <div class="instrument-rep instrument-labels"><b>Sales rep</b><span>Orders</span><span>Booked</span><span>Target %</span></div>
-    ${team.map((r) => `<div class="instrument-rep ${status(r.booked - r.target)}"><b>${r.name}</b><span>${r.orders}</span><span>${rm(r.booked)}</span><strong>${pct((100 * r.booked) / r.target)}</strong></div>`).join('')}
-    <div class="instrument-note">${scheduled && region === 'North' ? 'Bayview · Call assigned to Priya' : score.orders + ' orders · ' + difference(score.variance) + ' vs target'}</div></div>`
-    )
-  }
-  return (
-    top +
-    `<div class="instrument-body"><p class="screen-figure">${account.customer}</p>
-  <div class="instrument-orders">${account.purchases.map((p) => `<span><b>${p.bottles}</b>${p.age / 7} weeks ago</span>`).join('')}</div>
-  <strong class="instrument-opportunity">${scheduled ? 'Follow-up scheduled' : 'Reorder due for review'}</strong>
-  <div class="instrument-note">${scheduled ? 'Today, 11 am · ' + account.owner : rm(scenario(state.bottles).value) + ' potential · ' + state.bottles + ' bottles'}</div></div>`
-  )
-}
-
 function meeting(state: Review) {
   return `<div class="review-kicker">Friday sales meeting · Month to date</div>
   <h2 id="review-title">Where are we short?</h2>
@@ -153,6 +113,35 @@ function sales(state: Review) {
   }
   `
 }
-export function reviewDetails(room: Room, state: Review) {
-  return { sales, manager, meeting }[room](state)
+function finance() {
+  return `<div class="review-kicker">Finance · Accounts receivable</div>
+ <h2 id="review-title">INV-1042 · ${sunrise.customer}</h2>
+ <p class="review-total">${rm(orderValue)} <span>paid in full · Thursday, 3 pm</span></p>
+ <table class="team-table"><thead><tr><th>Item</th><th>Bottles</th><th>Unit price</th><th>Total</th></tr></thead>
+ <tbody><tr><th scope="row">Starfruit juice · 250 ml</th><td>${sunrise.bottles}</td><td>${rm(sunrise.unitPrice)}</td><td>${rm(orderValue)}</td></tr></tbody></table>
+ <div class="review-task"><strong>Balance · RM 0</strong><p>Receipt matched to this invoice. The customer received all 25 cartons at 11 am.</p></div>
+ <div class="review-actions"><button data-action="order">View ${sunrise.id}</button></div>`
+}
+function operations() {
+  return `<div class="review-kicker">Operations · Dispatch</div>
+ <h2 id="review-title">DO-0256 · ${sunrise.customer}</h2>
+ <p class="review-total">25 cartons <span>of 20 bottles each · Delivered Thursday, 11 am</span></p>
+ <table class="team-table"><thead><tr><th>Source</th><th>Reference</th><th>Bottles</th></tr></thead>
+ <tbody><tr><th>Reserved stock</th><td>Depot</td><td>200</td></tr>
+ <tr><th>Line 01</th><td>PO-0318</td><td>300</td></tr>
+ <tr><th>Dispatched</th><td>${sunrise.id}</td><td>${sunrise.bottles}</td></tr></tbody></table>
+ <div class="review-actions"><button data-action="order">View ${sunrise.id}</button></div>`
+}
+function qa() {
+  return `<div class="review-kicker">Quality assurance · PO-0318</div>
+ <h2 id="review-title">Lot SF-0318</h2>
+ <p class="review-total">300 bottles <span>· Starfruit juice · Line 01</span></p>
+ <table class="team-table"><thead><tr><th>Inspection</th><th>Sample</th><th>Result</th></tr></thead>
+ <tbody><tr><th>Fill volume</th><td>250 ml</td><td>Passed</td></tr>
+ <tr><th>Cap seal</th><td>Intact</td><td>Passed</td></tr></tbody></table>
+ <div class="review-task"><strong>Released for packing</strong><p>Allocated to ${sunrise.id} for ${sunrise.customer}.</p></div>
+ <div class="review-actions"><button data-action="order">View ${sunrise.id}</button></div>`
+}
+export function reviewDetails(room: Room | 'qa', state: Review) {
+  return { sales, manager, meeting, operations, finance, qa }[room](state)
 }

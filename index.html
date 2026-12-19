@@ -4,19 +4,21 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#f6f7f5" />
-    <title>Bilibi World · Grove Beverages</title>
+    <title>bilibi world · Grove Beverages</title>
     <meta
       name="description"
-      content="Follow 500 bottles from order to delivery, then join the sales meeting and choose the next customer to call in this interactive Bilibi demo."
+      content="Fly through a working juice plant, follow the goods and see how teams use Bilibi on the factory floor and in the office."
     />
-    <link rel="icon" href="./grove.svg" />
+    <link rel="icon" href="./bilibi.svg" />
   </head>
   <body>
     <header>
-      <div class="brand">bilibi <span>World</span></div>
+      <div class="brand">
+        <img src="./bilibi.svg" alt="" width="34" height="34" />bilibi <span>world</span>
+      </div>
       <nav aria-label="View controls">
         <button id="enter-office" aria-label="Enter office"></button>
-        <button id="explore" aria-pressed="false"></button>
+        <button id="explore"></button>
         <button id="audio"></button>
         <button id="full"></button>
       </nav>
@@ -34,28 +36,30 @@
             src="./world.webp"
             alt="Grove Beverages, a juice processing plant with its own orchard, distribution depot and offices."
           />
-          <div id="pins" hidden></div>
         </div>
-        <section id="office-stage" aria-label="Grove sales office" hidden>
-          <div id="room-frame">
-            <img alt="" id="room-photo" />
-            <div id="room-gate">
-              <button id="room-glass"></button>
-            </div>
+        <section id="office-stage" aria-label="Grove campus" hidden>
+          <div
+            id="room-frame"
+            tabindex="0"
+            role="group"
+            aria-label="Fly with WASD or the on-screen stick. Drag to look around. Use Q and E for height. Tap the floor to move or a screen to inspect it."
+          ></div>
+          <div id="office-loading" role="status">Loading the campus…</div>
+          <button id="office-exit" aria-label="Order story"></button>
+          <button
+            id="office-map"
+            title="Floor plan"
+            aria-label="Floor plan"
+            aria-expanded="false"
+            aria-controls="floor-plan"
+          ></button>
+          <div id="floor-plan" hidden></div>
+          <div id="stick" aria-hidden="true"><i></i></div>
+          <div id="lift">
+            <button aria-label="Fly up" id="ascend"></button
+            ><button aria-label="Fly down" id="descend"></button>
           </div>
-          <div id="office-switch">
-            <div id="office-tabs" role="group" aria-label="Visit the sales office"></div>
-            <button id="office-exit" hidden aria-label="Leave office"></button>
-          </div>
-          <div class="office-caption">
-            <div>
-              <div id="office-when"></div>
-              <h1 id="office-heading"></h1>
-              <p id="office-detail"></p>
-              <div id="office-figures"></div>
-            </div>
-            <button id="inspect"></button>
-          </div>
+          <button id="inspect" hidden></button>
         </section>
         <div id="view-caption" hidden></div>
         <button type="button" id="section-toggle" hidden></button>
@@ -81,17 +85,18 @@
             type="range"
             aria-label="Story position in seconds"
             min="0"
-            max="65"
+            max="45"
             step=".05"
             value="0"
           />
         </div>
-        <div class="time"><span id="clock">0:00</span> / 1:05</div>
+        <div class="time"><span id="clock">0:00</span> / 0:45</div>
         <button id="replay" title="Restart story" aria-label="Restart story"></button>
       </div>
-      <div id="legend"></div>
       <div id="office-footer">
-        <span>Grove Beverages · Illustrative sales workflow</span>
+        <span
+          >Drag to look · Tap to move<span class="keys"> · WASD to fly · Q / E for height</span></span
+        >
         <a href="https://try.bilibi.app/" target="_blank" rel="noopener noreferrer">Try Bilibi</a>
       </div>
     </footer>
@@ -99,7 +104,7 @@
       <div class="review-panel">
         <div class="review-bar">
           <strong>bilibi</strong><img src="./grove.svg" alt="" />Grove Beverages<span>Demo</span>
-          <button id="review-close" aria-label="Back to office" autofocus></button>
+          <button id="review-close" aria-label="Close record" autofocus></button>
         </div>
         <div id="review-detail"></div>
       </div>
@@ -134,7 +139,7 @@
         <button id="close-computer" autofocus></button>
       </div>
     </dialog>
-    <noscript>Turn on JavaScript to play the Bilibi World story.</noscript>
+    <noscript>Turn on JavaScript to explore bilibi world.</noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -50,21 +50,12 @@ function campus(root) {
   return { paths, sprite, van }
 }
 
-const stations = ['sales', 'manager', 'meeting']
-
-async function exportScene(subject) {
-  const desk = subject === 'desk'
-  const office = subject === 'office'
+async function exportScene(desk) {
   const root = new THREE.Group()
   let paths = new Map(),
     sprite,
     van
-  if (office) {
-    const { officeModel } = await import('../../src/office-model.ts')
-    const { officeViews } = await import('../../src/office-views.ts')
-    officeModel(root).tick(0)
-    writeFileSync('office.json', JSON.stringify(officeViews))
-  } else if (desk) {
+  if (desk) {
     const { workstation } = await import('../../src/workstation.ts')
     await workstation(root)
   } else {
@@ -89,15 +80,11 @@ async function exportScene(subject) {
       if (Array.isArray(m)) throw new Error('Split multi-material meshes before export')
       // Reserve the weathered surface shader for large architectural parts.
       const extent = new THREE.Box3().setFromObject(mesh).getSize(new THREE.Vector3())
-      const paint = m.color.getHex()
-      const glass = !m.map && (office ? paint === 0xa0b9bc : glazing.has(paint))
-      const sky = (desk || office) && paint === 0xdeebf5
+      const glass = !m.map && glazing.has(m.color.getHex())
       const material = {
-        sky,
-        screen: !!mesh.userData.display,
-        maple: (desk || office) && paint === 0xb89470,
+        maple: desk && m.color.getHex() === 0xb89470,
         weather:
-          subject === 'campus' &&
+          !desk &&
           !m.map &&
           !glass &&
           !mesh.isInstancedMesh &&
@@ -106,11 +93,12 @@ async function exportScene(subject) {
         layer,
         motion,
         shell,
-        emission: sky
-          ? [1.1, 1.5, 1.95]
-          : m.emissive?.getHex()
-            ? m.emissive.clone().multiplyScalar(m.emissiveIntensity).toArray()
-            : undefined,
+        emission:
+          desk && m.color.getHex() === 0xdeebf5
+            ? [1.1, 1.5, 1.95]
+            : m.emissive?.getHex()
+              ? m.emissive.clone().multiplyScalar(m.emissiveIntensity).toArray()
+              : undefined,
         roughness: glass ? 0.19 : (m.roughness ?? 0.6),
         metalness: glass ? 0.23 : (m.metalness ?? 0),
         opacity: m.opacity,
@@ -214,7 +202,7 @@ function encodeLine() {
   execFileSync('magick', [...rows, '-append', '-quality', '82', '-define', 'webp:method=6', 'line.webp'])
 }
 
-function encode(subject) {
+function encode(desk) {
   const webp = (name, quality, ...args) =>
     execFileSync('magick', [
       ...args,
@@ -226,12 +214,7 @@ function encode(subject) {
     ])
   // Edge-aware denoising works with Blender builds that lack OpenImageDenoise.
   const smooth = ['-selective-blur', '2x0.95+12%']
-  if (subject === 'office') {
-    for (const name of stations)
-      webp(name, 86, name + '.png', '-bilateral-blur', '7x7+22+1.75', '-selective-blur', '2x0.97+14%')
-    return
-  }
-  if (subject === 'desk') return webp('desk', 88, 'desk.png', ...smooth)
+  if (desk) return webp('desk', 88, 'desk.png', ...smooth)
   if (only !== 'exterior') webp('interior', 89, 'interior.png', ...smooth)
   if (only !== 'exterior') encodeLine()
   if (only === 'interior') return
@@ -261,10 +244,10 @@ if (
   !outDir ||
   outDir.startsWith('-') ||
   targets.length > 1 ||
-  targets.some((o) => !['--interior', '--exterior', '--desk', '--office'].includes(o))
+  targets.some((o) => !['--interior', '--exterior', '--desk'].includes(o))
 ) {
   throw new Error(
-    'Usage: node --experimental-strip-types tools/render/render.mjs OUTPUT_DIR [--draft] [--interior|--exterior|--desk|--office]',
+    'Usage: node --experimental-strip-types tools/render/render.mjs OUTPUT_DIR [--draft] [--interior|--exterior|--desk]',
   )
 }
 const only = targets[0]?.slice(2)
@@ -272,9 +255,9 @@ const output = resolve(outDir)
 const original = process.cwd()
 const temp = mkdtempSync(join(tmpdir(), 'bilibi-'))
 
-async function render(subject) {
-  await exportScene(subject)
-  const args = subject !== 'campus' && !only ? [...options, '--' + subject] : options
+async function render(desk) {
+  await exportScene(desk)
+  const args = desk && !only ? [...options, '--desk'] : options
   execFileSync(
     'blender',
     [
@@ -289,24 +272,20 @@ async function render(subject) {
     ],
     { stdio: 'inherit' },
   )
-  encode(subject)
+  encode(desk)
 }
 
 try {
   process.chdir(temp)
   const names = []
-  if (only !== 'desk' && only !== 'office') {
-    await render('campus')
+  if (only !== 'desk') {
+    await render(false)
     if (only !== 'interior') names.push('world', 'world-base', 'world-cutaway', 'world-front', 'van')
     if (only !== 'exterior') names.push('interior', 'line')
   }
   if (!only || only === 'desk') {
-    await render('desk')
+    await render(true)
     names.push('desk')
-  }
-  if (!only || only === 'office') {
-    await render('office')
-    names.push(...stations)
   }
   mkdirSync(output, { recursive: true })
   for (const name of names) {

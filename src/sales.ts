@@ -61,9 +61,15 @@ export const potential = scenario(latest.bottles).value
 export const rm = (n: number) => 'RM ' + n.toLocaleString('en-US')
 export const pct = (n: number) => Number(n.toFixed(1)) + '%'
 export const difference = (n: number) => (n < 0 ? '−' : '+') + rm(Math.abs(n))
-export const rooms = ['meeting', 'manager', 'sales'] as const
+export const rooms = ['meeting', 'manager', 'sales', 'finance', 'operations'] as const
 export type Room = (typeof rooms)[number]
-export const roomNames = { meeting: 'Meeting room', manager: 'Sales manager', sales: 'Sales desk' }
+export const roomNames = {
+  meeting: 'Meeting room',
+  manager: 'Sales manager',
+  sales: 'Sales desk',
+  finance: 'Finance',
+  operations: 'Operations',
+}
 export type Review = { region: Region; bottles: number; scheduled: boolean; insight: boolean }
 export const freshReview = (): Review => ({
   region: 'North',
@@ -71,7 +77,3 @@ export const freshReview = (): Review => ({
   scheduled: false,
   insight: false,
 })
-export function officeAt(t: number): Room | null {
-  if (t < 45) return null
-  return t < 52 ? 'meeting' : t < 58 ? 'manager' : 'sales'
-}

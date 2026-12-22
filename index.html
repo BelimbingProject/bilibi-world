@@ -3,19 +3,22 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <meta name="theme-color" content="#f9f8ed" />
-    <title>Bilibi World · A starfruit juice business in miniature</title>
+    <meta name="theme-color" content="#f6f7f5" />
+    <title>bilibi world · Grove Beverages</title>
     <meta
       name="description"
-      content="Follow an order for 500 bottles through a miniature orchard, factory and juice bar in an interactive Bilibi demo."
+      content="Fly through a working juice plant, follow the goods and see how teams use Bilibi on the factory floor and in the office."
     />
-    <link rel="icon" href="./favicon.svg" />
+    <link rel="icon" href="./bilibi.svg" />
   </head>
   <body>
     <header>
-      <div class="brand"><img src="./favicon.svg" alt="" />bilibi <span>World</span></div>
+      <div class="brand">
+        <img src="./bilibi.svg" alt="" width="34" height="34" />bilibi <span>world</span>
+      </div>
       <nav aria-label="View controls">
-        <button id="explore" aria-pressed="false"></button>
+        <button id="enter-office" aria-label="Enter office"></button>
+        <button id="explore"></button>
         <button id="audio"></button>
         <button id="full"></button>
       </nav>
@@ -26,18 +29,47 @@
           id="viewport"
           tabindex="0"
           role="group"
-          aria-label="Miniature business. Drag to rotate. Use arrow keys to turn and plus or minus to zoom."
+          aria-label="Grove Beverages. Drag to rotate. Use arrow keys to turn and plus or minus to zoom."
         >
           <img
             id="poster"
             src="./world.webp"
-            alt="A miniature starfruit orchard, bottling plant, depot, juice bar and office around a star-shaped fountain."
+            alt="Grove Beverages, a juice processing plant with its own orchard, distribution depot and offices."
           />
-          <div id="pins" hidden></div>
         </div>
+        <section id="office-stage" aria-label="Grove campus" hidden>
+          <div
+            id="room-frame"
+            tabindex="0"
+            role="group"
+            aria-label="Tap to move or inspect a monitor. Slide up or down to change height, sideways to turn. Pinch to zoom. Use two fingers to look around. Keyboard controls are WASD, Q and E, plus and minus."
+          ></div>
+          <div id="office-loading" role="status">Loading the campus…</div>
+          <button id="office-exit" aria-label="Order story"></button>
+          <button
+            id="office-map"
+            title="Floor plan"
+            aria-label="Floor plan"
+            aria-expanded="false"
+            aria-controls="floor-plan"
+          ></button>
+          <div id="floor-plan" hidden></div>
+          <i id="tap-pulse" aria-hidden="true"></i>
+          <button id="inspect" hidden></button>
+        </section>
+        <div id="view-caption" hidden></div>
+        <button type="button" id="section-toggle" hidden></button>
         <div id="zoom"></div>
+        <div id="caption">
+          <div class="narrative">
+            <div id="when"></div>
+            <h1 id="headline"></h1>
+          </div>
+          <div class="screens">
+            <button id="show-dashboard" hidden></button><button id="open-bilibi"></button>
+          </div>
+        </div>
       </div>
-      <aside id="screen"></aside>
     </main>
     <footer>
       <div id="player">
@@ -57,9 +89,54 @@
         <div class="time"><span id="clock">0:00</span> / 0:45</div>
         <button id="replay" title="Restart story" aria-label="Restart story"></button>
       </div>
-      <div id="legend"></div>
+      <div id="office-footer">
+        <span class="touch-tips">Tap to move · Slide ↕ for height · Pinch to zoom</span>
+        <span class="mouse-tips"
+          >Click to move · Drag sideways to turn · Drag up or down for height · Scroll to zoom</span
+        >
+        <a href="https://try.bilibi.app/" target="_blank" rel="noopener noreferrer">Try Bilibi</a>
+      </div>
     </footer>
-    <noscript>Turn on JavaScript to play the Bilibi World story.</noscript>
+    <dialog id="review" aria-labelledby="review-title">
+      <div class="review-panel">
+        <div class="review-bar">
+          <strong>bilibi</strong><img src="./grove.svg" alt="" />Grove Beverages<span>Demo</span>
+          <button id="review-close" aria-label="Close record" autofocus></button>
+        </div>
+        <div id="review-detail"></div>
+      </div>
+    </dialog>
+    <dialog id="computer" aria-label="Bilibi at Grove Beverages">
+      <div class="desk">
+        <div class="glass">
+          <div id="apps">
+            <div class="window-bar">
+              <strong>bilibi</strong><span></span><img src="./grove.svg" alt="" />Grove Beverages<small
+                >DEMO</small
+              >
+            </div>
+            <div class="workspace">
+              <div id="menu" role="navigation" aria-label="Bilibi applications"></div>
+              <section id="screen" aria-label="Illustrative Bilibi screen"></section>
+            </div>
+          </div>
+          <canvas
+            id="readings"
+            width="1280"
+            height="720"
+            hidden
+            role="img"
+            aria-label="Line 01 filling 300 bottles at 60 bottles per minute. Line 02 down due to a cap feeder jam."
+          ></canvas>
+        </div>
+      </div>
+      <div class="desk-controls">
+        <button id="switch-display"></button>
+        <button id="board-play" hidden></button>
+        <button id="close-computer" autofocus></button>
+      </div>
+    </dialog>
+    <noscript>Turn on JavaScript to explore bilibi world.</noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
